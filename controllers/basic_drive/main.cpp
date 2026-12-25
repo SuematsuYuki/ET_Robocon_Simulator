@@ -1,10 +1,14 @@
 #include "drive.hpp"
 
 #include <webots/Brake.hpp>
+#include <webots/Camera.hpp>
+#include <webots/DistanceSensor.hpp>
+#include <webots/Gyro.hpp>
 #include <webots/Motor.hpp>
 #include <webots/Node.hpp>
 #include <webots/PositionSensor.hpp>
 #include <webots/Supervisor.hpp>
+#include <webots/TouchSensor.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -49,6 +53,48 @@ private:
     webots::Brake* brake_;
 };
 
+class ReHackSReadings {
+public:
+    ReHackSReadings(webots::Robot& robot, int period)
+        : color_(robot.getCamera("ground color")), distance_(robot.getDistanceSensor("front distance")),
+          gyro_(robot.getGyro("hub gyro")), force_(robot.getTouchSensor("side force")),
+          arm_(robot.getPositionSensor("arm encoder")) {
+        if (!color_ || !distance_ || !gyro_ || !force_ || !arm_) {
+            throw std::runtime_error("missing Re-HackS devices");
+        }
+        color_->enable(period);
+        distance_->enable(period);
+        gyro_->enable(period);
+        force_->enable(period);
+        arm_->enable(period);
+    }
+
+    void write(std::ostream& csv) const {
+        const auto* image = color_->getImage();
+        if (!image) {
+            throw std::runtime_error("missing ground color image");
+        }
+        const int width = color_->getWidth();
+        const int x = width / 2;
+        const int y = color_->getHeight() / 2;
+        const int red = webots::Camera::imageGetRed(image, width, x, y);
+        const int green = webots::Camera::imageGetGreen(image, width, x, y);
+        const int blue = webots::Camera::imageGetBlue(image, width, x, y);
+        const double reflectance = 100.0 * (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255.0;
+        const auto* gyro = gyro_->getValues();
+        csv << ',' << red << ',' << green << ',' << blue << ',' << reflectance
+            << ',' << distance_->getValue() << ',' << gyro[0] << ',' << gyro[1] << ',' << gyro[2]
+            << ',' << force_->getValue() << ',' << arm_->getValue() << '\n';
+    }
+
+private:
+    webots::Camera* color_;
+    webots::DistanceSensor* distance_;
+    webots::Gyro* gyro_;
+    webots::TouchSensor* force_;
+    webots::PositionSensor* arm_;
+};
+
 etsim::Geometry readGeometry(const webots::Robot& robot) {
     std::istringstream config(robot.getCustomData());
     config.imbue(std::locale::classic());
@@ -62,7 +108,7 @@ etsim::Geometry readGeometry(const webots::Robot& robot) {
 
 void writeSample(std::ostream& csv, const webots::Node& robot, double time,
                  const etsim::DriveCommand& applied, const etsim::Pose& odom,
-                 etsim::Wheels angles, etsim::Wheels speeds) {
+                 etsim::Wheels angles, etsim::Wheels speeds, const ReHackSReadings& sensors) {
     const auto* position = robot.getPosition();
     const auto* orientation = robot.getOrientation();
     const double yaw = std::atan2(orientation[3], orientation[0]);
@@ -70,7 +116,8 @@ void writeSample(std::ostream& csv, const webots::Node& robot, double time,
         << position[0] << ',' << position[1] << ',' << position[2] << ',' << yaw << ','
         << odom.x << ',' << odom.y << ',' << odom.heading << ','
         << angles.left << ',' << angles.right << ',' << speeds.left << ',' << speeds.right << ','
-        << applied.velocity.left << ',' << applied.velocity.right << '\n';
+        << applied.velocity.left << ',' << applied.velocity.right;
+    sensors.write(csv);
 }
 
 void run(webots::Supervisor& robot, bool quit) {
@@ -83,6 +130,7 @@ void run(webots::Supervisor& robot, bool quit) {
     }
     WebotsWheel left(robot, "left", period);
     WebotsWheel right(robot, "right", period);
+    ReHackSReadings sensors(robot, period);
     etsim::BasicManeuvers maneuvers(geometry, std::min(left.maxSpeed(), right.maxSpeed()));
 
     const char* overrideLog = std::getenv("ET_SIM_LOG");
@@ -97,7 +145,8 @@ void run(webots::Supervisor& robot, bool quit) {
     csv << std::fixed << std::setprecision(9)
         << "time_s,phase,true_x_m,true_y_m,true_z_m,true_yaw_rad,odom_x_m,odom_y_m,odom_yaw_rad,"
         << "left_encoder_rad,right_encoder_rad,left_speed_rad_s,right_speed_rad_s,"
-        << "left_command_rad_s,right_command_rad_s\n";
+        << "left_command_rad_s,right_command_rad_s,ground_r,ground_g,ground_b,ground_brightness_pct,"
+        << "front_distance_m,hub_gyro_x_rad_s,hub_gyro_y_rad_s,hub_gyro_z_rad_s,side_force_n,arm_encoder_rad\n";
 
     if (robot.step(period) == -1) {
         return;
@@ -110,7 +159,7 @@ void run(webots::Supervisor& robot, bool quit) {
             throw std::runtime_error("invalid Webots encoder sample");
         }
         const auto speeds = odometry.update(angles, dt);
-        writeSample(csv, *self, robot.getTime(), applied, odometry.pose(), angles, speeds);
+        writeSample(csv, *self, robot.getTime(), applied, odometry.pose(), angles, speeds, sensors);
         if (applied.complete) {
             csv.close();
             std::cout << "Basic drive complete. CSV " << std::filesystem::absolute(logPath) << std::endl;

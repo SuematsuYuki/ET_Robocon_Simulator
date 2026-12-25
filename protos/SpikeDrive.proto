@@ -5,11 +5,11 @@ PROTO SpikeDrive [
   field SFVec3f translation 0 0 0.002
   field SFRotation rotation 0 0 1 0
   field SFString controller "basic_drive"
-  field SFVec3f chassisSize 0.180 0.112 0.057
+  field SFVec3f chassisSize 0.132 0.112 0.033
   field SFFloat chassisClearance 0.030
   field SFFloat chassisMass 0.570
-  field MFVec3f centerOfMass [ 0.014 0 0.056 ]
-  field MFVec3f inertiaMatrix [ 0.00076 0.00175 0.00215, 0 0 0 ]
+  field MFVec3f centerOfMass [ 0.014 0 0.074 ]
+  field MFVec3f inertiaMatrix [ 0.00140 0.00240 0.00215, 0 0 0 ]
   field SFFloat wheelDiameter 0.056
   field SFFloat wheelWidth 0.018
   field SFFloat trackWidth 0.144
@@ -17,6 +17,13 @@ PROTO SpikeDrive [
   field SFVec2f motorMaxTorque 0.16 0.16
   field SFVec2f motorMaxVelocity 13 13
   field SFVec2f motorAcceleration 40 40
+  field SFVec3f hubPosition -0.017 0 0.103
+  field SFVec3f colorSensorPosition 0.082 0 0.024
+  field SFVec3f distanceSensorPosition -0.031 0 0.164
+  field SFVec3f forceSensorPosition -0.022 -0.068 0.084
+  field SFVec3f armPivot 0.059 0 0.046
+  field SFFloat armMass 0.036
+  field SFFloat armMaxTorque 0.10
   field SFFloat skidRadius 0.008
   field SFFloat skidForwardOffset 0.068
   field SFFloat skidMass 0.005
@@ -41,7 +48,7 @@ PROTO SpikeDrive [
   Robot {
     translation IS translation
     rotation IS rotation
-    name "SPIKE Prime differential prototype"
+    name "Re-HackS prototype"
     controller IS controller
     supervisor TRUE
     synchronization TRUE
@@ -52,19 +59,161 @@ PROTO SpikeDrive [
         translation 0 0 %<= bodyZ >%
         children [
           Shape {
-            appearance PBRAppearance { baseColor 0.92 0.93 0.95 roughness 0.58 metalness 0 }
+            appearance DEF TECHNIC_BLACK PBRAppearance { baseColor 0.043 0.047 0.053 roughness 0.65 metalness 0 }
             geometry DEF CHASSIS_BOX Box { size IS chassisSize }
           }
         ]
       }
       Pose {
-        translation 0.038 0 %<= bodyZ + fields.chassisSize.value.z / 2 + 0.001 >%
+        translation IS hubPosition
+        rotation 0 1 0 -0.48
         children [
+          Gyro { name "hub gyro" }
+          Accelerometer { name "hub accelerometer" }
           Shape {
-            appearance PBRAppearance { baseColor 0.99 0.66 0.09 roughness 0.6 metalness 0 }
-            geometry Box { size 0.048 0.042 0.002 }
+            appearance DEF SPIKE_YELLOW PBRAppearance { baseColor 0.94 0.66 0.08 roughness 0.60 metalness 0 }
+            geometry DEF HUB_BOX Box { size 0.029 0.072 0.096 }
+          }
+          Pose {
+            translation 0.016 0 0
+            children [
+              Shape {
+                appearance DEF SPIKE_WHITE PBRAppearance { baseColor 0.92 0.93 0.91 roughness 0.58 metalness 0 }
+                geometry Box { size 0.006 0.072 0.095 }
+              }
+            ]
+          }
+          Pose {
+            translation 0.020 0 -0.022
+            rotation 0 1 0 1.5707963267948966
+            children [
+              Shape { appearance USE TECHNIC_BLACK geometry Cylinder { radius 0.008 height 0.003 } }
+            ]
           }
         ]
+      }
+      %< for (const side of [-1, 1]) { >%
+        Pose {
+          translation -0.028 %<= side * 0.050 >% 0.105
+          rotation 0 1 0 -0.58
+          children [
+            Shape {
+              appearance DEF %<= side < 0 ? 'RIGHT_TEAL' : 'LEFT_TEAL' >% PBRAppearance { baseColor 0.012 0.55 0.66 roughness 0.57 metalness 0 }
+              geometry Box { size 0.013 0.012 0.127 }
+            }
+            %< for (let hole = -6; hole <= 6; ++hole) { >%
+              Pose {
+                translation 0 %<= side * 0.0062 >% %<= hole * 0.008 >%
+                rotation 1 0 0 1.5707963267948966
+                children [
+                  Shape { appearance USE TECHNIC_BLACK geometry Cylinder { radius 0.0027 height 0.001 } }
+                ]
+              }
+            %< } >%
+          ]
+        }
+        Pose {
+          translation -0.005 %<= side * 0.041 >% 0.048
+          children [
+            Shape {
+              appearance USE %<= side < 0 ? 'RIGHT_TEAL' : 'LEFT_TEAL' >%
+              geometry Box { size 0.053 0.025 0.034 }
+            }
+          ]
+        }
+      %< } >%
+      DistanceSensor {
+        translation IS distanceSensorPosition
+        name "front distance"
+        type "sonar"
+        aperture 0.35
+        numberOfRays 5
+        lookupTable [ 0 0 0, 2 2 0 ]
+        children [
+          Pose {
+            translation -0.017 0 0
+            children [
+              Shape { appearance USE SPIKE_WHITE geometry Box { size 0.034 0.060 0.026 } }
+            ]
+          }
+          %< for (const side of [-1, 1]) { >%
+            Pose {
+              translation 0 %<= side * 0.014 >% 0
+              rotation 0 1 0 1.5707963267948966
+              children [
+                Shape { appearance USE TECHNIC_BLACK geometry Cylinder { radius 0.009 height 0.003 } }
+              ]
+            }
+          %< } >%
+        ]
+      }
+      Camera {
+        translation IS colorSensorPosition
+        rotation 0 1 0 1.5707963267948966
+        name "ground color"
+        width 8
+        height 8
+        fieldOfView 0.50
+        near 0.004
+        children [
+          Pose {
+            translation -0.008 0 0
+            children [
+              Shape { appearance USE SPIKE_WHITE geometry Box { size 0.012 0.025 0.020 } }
+            ]
+          }
+        ]
+      }
+      TouchSensor {
+        translation IS forceSensorPosition
+        rotation 0 0 1 -1.5707963267948966
+        name "side force"
+        type "force"
+        lookupTable [ 0 0 0, 20 20 0 ]
+        children [
+          Shape { appearance USE SPIKE_YELLOW geometry DEF FORCE_PAD Box { size 0.010 0.024 0.020 } }
+        ]
+        boundingObject USE FORCE_PAD
+        physics Physics { density -1 mass 0.006 }
+      }
+      Pose {
+        translation IS armPivot
+        children [
+          Shape { appearance USE SPIKE_YELLOW geometry Box { size 0.028 0.032 0.040 } }
+        ]
+      }
+      HingeJoint {
+        jointParameters HingeJointParameters {
+          anchor IS armPivot
+          axis 0 1 0
+          minStop -0.65
+          maxStop 0.25
+        }
+        device [
+          RotationalMotor { name "arm motor" minPosition -0.65 maxPosition 0.25 maxVelocity 3 maxTorque IS armMaxTorque }
+          PositionSensor { name "arm encoder" }
+        ]
+        endPoint Solid {
+          translation IS armPivot
+          name "fork arm"
+          contactMaterial IS chassisMaterial
+          children [
+            DEF FORK_LEFT Pose {
+              translation 0.039 0.029 0
+              children [ Shape { appearance USE TECHNIC_BLACK geometry Box { size 0.092 0.011 0.010 } } ]
+            }
+            DEF FORK_RIGHT Pose {
+              translation 0.039 -0.029 0
+              children [ Shape { appearance USE TECHNIC_BLACK geometry Box { size 0.092 0.011 0.010 } } ]
+            }
+            DEF FORK_AXLE Pose {
+              translation 0.006 0 0
+              children [ Shape { appearance USE SPIKE_YELLOW geometry Box { size 0.016 0.064 0.012 } } ]
+            }
+          ]
+          boundingObject Group { children [ USE FORK_LEFT USE FORK_RIGHT USE FORK_AXLE ] }
+          physics Physics { density -1 mass IS armMass }
+        }
       }
       Solid {
         translation %<= skidX >% 0 %<= skidZ >%
@@ -104,12 +253,12 @@ PROTO SpikeDrive [
                 rotation 1 0 0 1.5707963267948966
                 children [
                   Shape {
-                    appearance PBRAppearance { baseColor 0.04 0.045 0.05 roughness 0.92 metalness 0 }
+                    appearance USE LEFT_TEAL
                     geometry DEF %<= wheel.name.toUpperCase() + '_TIRE' >% Cylinder { radius %<= radius >% height IS wheelWidth }
                   }
                   Shape {
-                    appearance PBRAppearance { baseColor 0.53 0.56 0.63 roughness 0.5 metalness 0 }
-                    geometry Cylinder { radius %<= radius * 0.58 >% height %<= fields.wheelWidth.value + 0.001 >% }
+                    appearance USE TECHNIC_BLACK
+                    geometry Cylinder { radius %<= radius * 0.79 >% height %<= fields.wheelWidth.value + 0.001 >% }
                   }
                 ]
               }
@@ -123,7 +272,12 @@ PROTO SpikeDrive [
         }
       %< } >%
     ]
-    boundingObject Pose { translation 0 0 %<= bodyZ >% children [ USE CHASSIS_BOX ] }
+    boundingObject Group {
+      children [
+        Pose { translation 0 0 %<= bodyZ >% children [ USE CHASSIS_BOX ] }
+        Pose { translation IS hubPosition rotation 0 1 0 -0.48 children [ USE HUB_BOX ] }
+      ]
+    }
     physics Physics {
       density -1
       mass IS chassisMass

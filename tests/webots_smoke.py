@@ -62,6 +62,11 @@ def verify_log(log):
     ], "missing or misordered phases")
     require(all(math.isfinite(value) for row in rows for value in row.values()
                 if isinstance(value, float)), "non-finite sample")
+    require(all(0 <= row["ground_brightness_pct"] <= 100 and 0 <= row["front_distance_m"] <= 2
+                for row in rows), "invalid color or distance measurements")
+    require(phases["settle"][-1]["ground_brightness_pct"] > 40, "color sensor does not see the white mat")
+    require(max(row["hub_gyro_z_rad_s"] for row in phases["turn"]) > 0.5, "gyro did not detect turning")
+    require(all(abs(row["arm_encoder_rad"]) < 0.03 for row in rows), "arm did not hold its initial position")
     require(all(abs(b["time_s"] - a["time_s"] - 0.008) < 1e-8 for a, b in zip(rows, rows[1:])),
             "invalid simulation time increment")
     require(all(abs(row["true_z_m"]) < 0.015 for row in rows), "chassis fell or lifted")

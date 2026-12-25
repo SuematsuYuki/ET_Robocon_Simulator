@@ -16,6 +16,11 @@ if(ET_BUILD_WEBOTS)
         find_program(webots_launcher NAMES webots REQUIRED)
         get_filename_component(webots_launcher_real "${webots_launcher}" REALPATH)
         get_filename_component(WEBOTS_HOME "${webots_launcher_real}" DIRECTORY)
+        if(NOT EXISTS "${WEBOTS_HOME}/include/controller/c/webots/robot.h")
+            find_path(webots_install include/controller/c/webots/robot.h
+                PATHS /usr/local/webots /usr/share/webots /opt/webots NO_DEFAULT_PATH REQUIRED)
+            set(WEBOTS_HOME "${webots_install}")
+        endif()
     endif()
 
     find_path(webots_cpp_include webots/Supervisor.hpp
