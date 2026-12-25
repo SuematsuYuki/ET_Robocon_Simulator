@@ -40,11 +40,37 @@ ET_SIM_QUIT=1 bash ./run-simulator.sh --line-trace --batch --mode=fast --no-rend
 
 Webots下部の **Console** には、走行中に約1シミュレーション秒ごとと区間の切り替わりに、輝度、制御偏差、旋回指令、エンコーダーから推定した前進速度、左右輪の指令・実測速度を表示します。非表示の場合は **Tools → New Console** で開けます。 [Webots Console](https://www.cyberbotics.com/doc/guide/the-console)
 
-センサーの仕様値を反映した近似モードは `bash ./run-simulator.sh --line-trace --sensor-profile=spec` で起動します。通常起動は従来の理想寄りの設定です。近似モードでは物理刻み2 ms、制御8 ms、カラー・距離・フォース・エンコーダーの更新10 msを使い、出力を次の更新まで保持します。CSV の `raw_*` は Webots デバイスのモデル適用前の値です。`true_*` は Supervisor が取得した車体姿勢の真値です。 [仕様との対応と設定場所](docs/physics-parameters.md#センサー仕様近似モード)
-
 走行ログは `logs/line_trace.csv` に出力します。`line_brightness_pct` は制御に使った反射率、`line_error` は目標反射率との差を正規化した値、`line_steering_rad_s` は車体の旋回角速度指令です。PIDゲイン、反射率の目標、速度、停止条件は `controllers/common/line_trace.cpp` で調整できます。変更後はC++を再ビルドしてください。
 
 `cruiseSpeed` は直線時の基準速度 [m/s] です。旋回指令が大きいほど基準速度から減速します。差動二輪の計算で左右輪の目標速度を求め、整数の度毎秒に丸めて `pup_motor_set_speed` に渡します。 [SPIKE-RT モーター API](https://spike-rt.github.io/spike-rt/en/html/motor_8h_source.html)
+
+### センサー仕様近似モード
+
+Windows Terminalで **Ubuntu（WSL2）** を開き、プロジェクトのディレクトリに移動します。
+
+```bash
+cd ~/ET_Robocon_Simulator
+```
+
+ライントレースにセンサー仕様の近似を適用するには `--sensor-profile=spec` を付けます。
+
+```bash
+bash ./run-simulator.sh --line-trace --sensor-profile=spec          # L側
+bash ./run-simulator.sh --line-trace --sensor-profile=spec --right  # R側
+```
+
+3D画面の描画を省いて、L側の走行結果をCSVで確認する場合は次を実行します。走行が終わると自動で終了します。R側を走らせる場合は `--right` を `--batch` の前に追加してください。
+
+```bash
+ET_SIM_QUIT=1 bash ./run-simulator.sh --line-trace --sensor-profile=spec \
+  --batch --mode=fast --no-rendering --minimize
+```
+
+基本走行デモにも `bash ./run-simulator.sh --sensor-profile=spec` で適用できます。既定のプロファイルは `ideal` です。
+
+近似モードでは物理刻み2 ms、制御周期8 ms、カラー・距離・フォース・エンコーダーの測定周期10 msを使います。センサーは測定値を次の更新まで保持し、距離やフォースには測定範囲と分解能を適用します。 [仕様との対応と設定場所](docs/physics-parameters.md#センサー仕様近似モード)
+
+ライントレースのログは `logs/line_trace.csv` に保存されます。`raw_*` は近似モデル適用前のWebotsセンサー値、`true_*` はSupervisorによる車体姿勢の真値です。
 
 ### 初回ビルド・再ビルド
 

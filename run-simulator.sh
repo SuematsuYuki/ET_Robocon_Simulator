@@ -6,7 +6,6 @@ world_name=basic_2026
 start_side=
 line_trace=0
 sensor_profile=ideal
-detailed_visual=0
 while (($#)); do
   case "$1" in
     --left) start_side=L ;;
@@ -15,7 +14,6 @@ while (($#)); do
     --line-trace) line_trace=1 ;;
     --sensor-profile=spec) sensor_profile=spec ;;
     --sensor-profile=ideal) sensor_profile=ideal ;;
-    --detailed-visual) detailed_visual=1 ;;
     *) break ;;
   esac
   shift
@@ -36,9 +34,6 @@ fi
 if [[ $sensor_profile == spec ]]; then
   world_edits+=(-e 's/^([[:blank:]]*basicTimeStep[[:blank:]]+)[0-9.]+$/\12/'
     -e 's/SpikeDrive \{/SpikeDrive { sensorSpecifications TRUE/')
-fi
-if [[ $detailed_visual == 1 ]]; then
-  world_edits+=(-e 's/SpikeDrive \{/SpikeDrive { detailedVisual TRUE/')
 fi
 sed -E -e '' "${world_edits[@]}" "$project_dir/worlds/$world_name.wbt" > "$run_world"
 ET_SIM_LINE_TRACE="$line_trace" QT_SCALE_FACTOR=1.5 "${ET_SIM_WEBOTS:-webots}" --mode=realtime "$@" "$run_world"
