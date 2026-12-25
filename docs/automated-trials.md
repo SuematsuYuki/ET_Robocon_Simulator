@@ -24,6 +24,15 @@ python3 tools/run-trials.py --trials 20 --seed 2027
 
 試行条件は仮値。乱数シード、条件、ワールドとバイナリを記録する。同じWebots・実行環境・モデルでの再現試験を想定している。Supervisorの制限時刻を過ぎると試行を終了し、外部の監視は実時間制限でその試行のWebotsと子プロセスを停止する。完走、黒線の見失い、誤マーカー、コース外、時間切れ、異常終了などを個別に集計する。途中で中断しても、完了済みの試行は `trials.csv` に残る。
 
+## バッテリー残量をそろえて比較する
+
+`--battery-percent` で試行開始時の残量を指定する。省略時は100%で、指定値は一括試験中の全試行に適用する。残量条件だけを比較するときは試行数、シード、コース側、ゲインをそろえ、出力先を分ける。
+
+```bash
+python3 tools/run-trials.py --trials 20 --seed 2027 --battery-percent 100 --output logs/battery-100
+python3 tools/run-trials.py --trials 20 --seed 2027 --battery-percent 30 --output logs/battery-30
+```
+
 ## PID探索
 
 ```bash

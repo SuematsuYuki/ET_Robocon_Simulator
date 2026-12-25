@@ -8,6 +8,7 @@ line_trace=0
 sensor_profile=ideal
 native_windows=0
 detailed_visual=0
+battery_percent=
 while (($#)); do
   case "$1" in
     --left) start_side=L ;;
@@ -18,10 +19,27 @@ while (($#)); do
     --sensor-profile=ideal) sensor_profile=ideal ;;
     --windows) native_windows=1 ;;
     --detailed-visual) detailed_visual=1 ;;
+    --battery-percent)
+      if [[ -z ${2:-} ]]; then
+        printf '%s\n' '--battery-percent requires a value from 0 to 100.' >&2
+        exit 2
+      fi
+      battery_percent=$2
+      shift ;;
+    --battery-percent=*) battery_percent=${1#*=}
+      if [[ -z $battery_percent ]]; then
+        printf '%s\n' '--battery-percent requires a value from 0 to 100.' >&2
+        exit 2
+      fi ;;
     *) break ;;
   esac
   shift
 done
+if [[ -n $battery_percent ]] && { [[ ! $battery_percent =~ ^[0-9]+([.][0-9]+)?$ ]] ||
+  ! LC_ALL=C awk -v percent="$battery_percent" 'BEGIN { exit !(percent <= 100) }'; }; then
+  printf '%s\n' '--battery-percent requires a value from 0 to 100.' >&2
+  exit 2
+fi
 if [[ $line_trace == 1 && $world_name == validation ]]; then
   printf '%s\n' 'Line tracing uses the black START line in the 2026 course.' >&2
   exit 2
@@ -41,6 +59,9 @@ if [[ $sensor_profile == spec ]]; then
 fi
 if [[ $detailed_visual == 1 ]]; then
   world_edits+=(-e 's/SpikeDrive \{/SpikeDrive { detailedVisual TRUE/')
+fi
+if [[ -n $battery_percent ]]; then
+  world_edits+=(-e "s/SpikeDrive \{/SpikeDrive { batteryPercent $battery_percent/")
 fi
 if [[ $native_windows == 1 ]]; then
   world_edits+=(-e 's/^([[:blank:]]*FPS[[:blank:]]+)30$/\160/')

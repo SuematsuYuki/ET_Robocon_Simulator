@@ -40,6 +40,16 @@ bash ./run-simulator.sh --windows --detailed-visual --line-trace --sensor-profil
 
 `--windows` を省略するとWSLg上のLinux版で起動します。Windows版を標準の場所と別のディレクトリにインストールしている場合は、そのWSL上のパスを `ET_SIM_WINDOWS_WEBOTS_HOME` に指定してください。 [描画速度の計測結果](docs/test-specification.md#描画負荷の確認)
 
+### 開始時のバッテリー残量
+
+`--battery-percent` に0〜100の値を指定できます。省略時は100%です。次はWindows版で残量30%からライントレースする例です。
+
+```bash
+bash ./run-simulator.sh --windows --line-trace --sensor-profile=spec --battery-percent 30
+```
+
+自動走行試験でも `python3 tools/run-trials.py --trials 10 --seed 2027 --battery-percent 30` と指定できます。残量は走行中は固定で、モーターの最大トルクと最大回転速度に仮の出力係数を適用します。 [バッテリー近似モデル](docs/physics-parameters.md#バッテリー近似モデル)
+
 ### ライントレース
 
 ```bash

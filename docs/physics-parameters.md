@@ -26,6 +26,12 @@
 
 センサー出力のうち、距離と後部フォースは現段階で理想的な線形の応答表を使う。カラーの輝度は撮像結果からの近似。実機の応答曲線、ノイズ、フォースパッドの押し込み特性は実測して補正する。デフォルト全質量は 0.677 kg。
 
+## バッテリー近似モデル
+
+`SpikeDrive.batteryPercent` は開始時の残量。既定値は100%。通常起動と自動試験では `--battery-percent` で0〜100%を指定する。正の残量では `0.70 + 0.30 × 残量[%] / 100` を左右輪とアームの最大トルク・最大回転速度に掛ける。例えば残量30%では上限が満充電時の79%になる。0%ではモーターの駆動トルクを0にする。
+
+係数は実測前の仮値で、短い走行の開始残量による出力差を調べるためのモデル。試行内は残量を固定する。放電による残量推移や負荷に応じた電圧降下には、電圧・電流・回転速度の実機測定に基づくモデルが必要になる。試行ごとの設定値は自動試験の `trials.csv` に記録される。 [Webots Motor](https://raw.githubusercontent.com/cyberbotics/webots/master/docs/reference/motor.md)
+
 ## センサー仕様近似モード
 
 通常起動は従来の理想寄り設定。`--sensor-profile=spec` は一時ワールドで `sensorSpecifications TRUE` と物理刻み2 msを選ぶ。制御周期は8 ms、カラー・距離・フォース・エンコーダーは10 msで更新し、APIで再取得しても次の測定までは同じ出力を返す。IMUは物理刻みの2 msで近似する。周期と応答パラメーターは `compatibility/spike_rt/sensor_model.hpp`、幾何形状やセンサーの設定は `protos/SpikeDrive.proto` にある。 [センサー・モーター仕様調査](etrobo-sensor-specifications.md)

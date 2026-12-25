@@ -8,6 +8,7 @@ PROTO SpikeDrive [
   field SFBool sensorSpecifications FALSE
   field SFBool detailedVisual FALSE
   field SFBool trialReporting FALSE
+  field SFFloat batteryPercent 100
   field SFVec3f chassisSize 0.116 0.090 0.036
   field SFFloat chassisClearance 0.029
   field SFFloat chassisMass 0.570
@@ -43,6 +44,10 @@ PROTO SpikeDrive [
     const torque = fields.motorMaxTorque.value;
     const speed = fields.motorMaxVelocity.value;
     const acceleration = fields.motorAcceleration.value;
+    const charge = Math.max(0, Math.min(100, fields.batteryPercent.value)) / 100;
+    // 実測で置き換える静的な出力係数。放電しきった状態ではモーターの駆動を止める。
+    const speedFactor = 0.70 + 0.30 * charge;
+    const torqueFactor = charge > 0 ? speedFactor : 0;
     const sensorSpecifications = fields.sensorSpecifications.value;
     const meshDirectory = fields.detailedVisual.value ? '../meshes/rehacks' : '../meshes/rehacks-light';
     const arm = fields.armPivot.value;
@@ -104,7 +109,13 @@ PROTO SpikeDrive [
           maxStop 0.25
         }
         device [
-          RotationalMotor { name "arm motor" minPosition -0.65 maxPosition 0.25 maxVelocity 3 maxTorque IS armMaxTorque }
+          RotationalMotor {
+            name "arm motor"
+            minPosition -0.65
+            maxPosition 0.25
+            maxVelocity %<= 3 * speedFactor >%
+            maxTorque %<= fields.armMaxTorque.value * torqueFactor >%
+          }
           PositionSensor { name "arm encoder" }
         ]
         endPoint Solid {
@@ -158,8 +169,8 @@ PROTO SpikeDrive [
           device [
             RotationalMotor {
               name "%<= wheel.name >% motor"
-              maxVelocity %<= wheel.speed >%
-              maxTorque %<= wheel.torque >%
+              maxVelocity %<= wheel.speed * speedFactor >%
+              maxTorque %<= wheel.torque * torqueFactor >%
               acceleration %<= wheel.acceleration >%
             }
             PositionSensor { name "%<= wheel.name >% encoder" }

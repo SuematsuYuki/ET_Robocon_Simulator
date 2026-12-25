@@ -45,6 +45,7 @@ def arguments():
     parser.add_argument("--side", choices=("L", "R", "both"), default="both")
     parser.add_argument("--profile", choices=("spec", "ideal"), default="spec")
     parser.add_argument("--nominal", action="store_true", help="run the nominal vehicle without perturbations")
+    parser.add_argument("--battery-percent", type=float, default=100.0, help="fixed starting charge (0 to 100)")
     parser.add_argument("--sim-timeout", type=float, default=45.0, help="simulated seconds per trial")
     parser.add_argument("--wall-timeout", type=float, default=90.0, help="real seconds per Webots process")
     parser.add_argument("--webots", default=os.environ.get("ET_SIM_WEBOTS", "webots"))
@@ -58,6 +59,8 @@ def arguments():
         parser.error("--trials must be positive and --validation-trials nonnegative")
     if not all(math.isfinite(n) and n > 0 for n in (args.sim_timeout, args.wall_timeout)):
         parser.error("timeouts must be finite and positive")
+    if not 0 <= args.battery_percent <= 100:
+        parser.error("--battery-percent must be from 0 to 100")
     for binary in filter(None, (args.controller, args.baseline_controller)):
         if not binary.is_file() or not os.access(binary, os.X_OK):
             parser.error(f"controller executable not found: {binary}; build it first")
@@ -75,7 +78,7 @@ def scenarios(args, n_trials, seed, offset=0):
     for index in range(offset, offset + n_trials):
         side = ("L", "R")[index % 2] if args.side == "both" else args.side
         result.append(dict(
-            scenario=index + 1, side=side, seed=rng.randrange(1, 2**31),
+            scenario=index + 1, side=side, seed=rng.randrange(1, 2**31), battery_percent=args.battery_percent,
             friction=0.85 + spread * rng.uniform(-0.15, 0.15),
             color_noise_pct=spread * rng.uniform(0.0, 2.0),
             left_torque=0.16 * (1.0 + spread * rng.uniform(-0.12, 0.12)),
@@ -92,6 +95,7 @@ def scenarios(args, n_trials, seed, offset=0):
 def world_for(template, case, profile):
     spec = "TRUE" if profile == "spec" else "FALSE"
     fields = ("trialReporting TRUE " f"sensorSpecifications {spec} "
+              f"batteryPercent {case['battery_percent']} "
               f"translation {case['start_forward']} {case['start_lateral']} 0.002 "
               f"rotation 0 0 1 {case['start_yaw']} "
               f"motorMaxTorque {case['left_torque']} {case['right_torque']} "
@@ -237,6 +241,7 @@ def main():
     template = (ROOT / "worlds/basic_2026.wbt").read_text(encoding="utf-8")
     source = [args.controller] + ([args.baseline_controller] if args.baseline_controller else [])
     manifest = dict(seed=args.seed, profile=args.profile, side=args.side, nominal=args.nominal,
+                    battery_percent=args.battery_percent,
                     sim_timeout=args.sim_timeout, wall_timeout=args.wall_timeout, grid=grid,
                     training=training, validation=validation, webots=args.webots,
                     controllers=[dict(path=str(binary.resolve()), sha256=hashlib.sha256(binary.read_bytes()).hexdigest())
