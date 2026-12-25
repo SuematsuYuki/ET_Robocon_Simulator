@@ -67,9 +67,9 @@ ET_SIM_QUIT=1 bash ./run-simulator.sh --line-trace --batch --mode=fast --no-rend
 
 Webots下部の **Console** には、走行中に約1シミュレーション秒ごとと区間の切り替わりに、輝度、制御偏差、旋回指令、エンコーダーから推定した前進速度、左右輪の指令・実測速度を表示します。非表示の場合は **Tools → New Console** で開けます。 [Webots Console](https://www.cyberbotics.com/doc/guide/the-console)
 
-走行ログは `logs/line_trace.csv` に出力します。`line_brightness_pct` は制御に使った反射率、`line_error` は目標反射率との差を正規化した値、`line_steering_rad_s` は車体の旋回角速度指令です。既定のPIDゲインは `controllers/common/line_trace.hpp`、反射率の目標、速度、停止条件は `controllers/common/line_trace.cpp` で調整できます。変更後はC++を再ビルドしてください。
+走行ログは `logs/line_trace.csv` に出力します。`line_brightness_pct` は制御に使った反射率、`line_error` は目標反射率との差を正規化した値、`line_steering_rad_s` は車体の旋回角速度指令です。既定のPIDゲインは `controllers/common/line_trace.hpp`、反射率の目標、速度配分、停止条件は `controllers/common/line_trace.cpp` で調整できます。変更後はC++を再ビルドしてください。
 
-`cruiseSpeed` は直線時の基準速度 [m/s] です。旋回指令が大きいほど基準速度から減速します。差動二輪の計算で左右輪の目標速度を求め、整数の度毎秒に丸めて `pup_motor_set_speed` に渡します。 [SPIKE-RT モーター API](https://spike-rt.github.io/spike-rt/en/html/motor_8h_source.html)
+直線はモーターの回転速度上限まで使います。カーブではPIDが求めた旋回量を優先し、外輪が速度上限を超えない範囲で前進速度を決めます。タイヤ径56 mm・回転上限13 rad/s・満充電の設定で、直線の理論上限は約0.364 m/sです。左右輪の目標速度は整数の度毎秒に丸めて `pup_motor_set_speed` に渡します。 [SPIKE-RT モーター API](https://spike-rt.github.io/spike-rt/en/html/motor_8h_source.html)
 
 ### センサー仕様近似モード
 
@@ -134,7 +134,7 @@ cd ~/ET_Robocon_Simulator
 python3 tools/run-trials.py --trials 20 --seed 2027
 ```
 
-PIDを探索するには `--kp 2.4,2.8,3.2 --ki 0.5,0.65 --kd 0.035` のように候補を指定します。結果は `logs/trials-日時/` にCSVとSVGで保存します。 [PID探索・ソース変更前後の比較手順](docs/automated-trials.md)
+PIDを探索するには `--kp 2.0,2.25,2.5 --ki 0.35,0.45,0.55 --kd 0.035` のように候補を指定します。結果は `logs/trials-日時/` にCSVとSVGで保存します。 [PID探索・ソース変更前後の比較手順](docs/automated-trials.md)
 
 ## 自動テスト
 

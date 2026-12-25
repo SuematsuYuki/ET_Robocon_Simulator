@@ -7,12 +7,10 @@ namespace etsim {
 namespace {
 
 // 停止したまま待つ時間と、エッジ検出・走行・制動の時間設定 [s]。
-constexpr double settleTime = 0.40;
+constexpr double settleTime = 0.18;
 constexpr double seekTimeout = 3.0;
 constexpr double runTimeout = 90.0;
 constexpr double brakeTime = 0.40;
-// 直線の基準速度 [m/s]。たとえば 0.25 は直線を 1 秒で 25 cm 進む目標。
-constexpr double cruiseSpeed = 0.70;
 // 黒線と白地の境界で狙う輝度 [%]。PID は偏差から車体の旋回角速度 [rad/s] を求める。
 constexpr double targetBrightness = 50.0;
 constexpr double maxSteering = 2.1;
@@ -66,7 +64,7 @@ DriveCommand LineTrace::update(double time, double dt, GroundColor ground, doubl
     if (!foundEdge_) {
         // 車体は黒線の中央から出発する。まず低速で左に寄せ、白地との境界を見つける。
         if (reflection < 32.0) {
-            return move("trace_seek", 0.055, 0.6, error);
+            return move("trace_seek", 0.10, 0.9, error);
         }
         foundEdge_ = true;
         previousError_ = error;
@@ -83,8 +81,11 @@ DriveCommand LineTrace::update(double time, double dt, GroundColor ground, doubl
     }
     const double steering = std::clamp(gains_.kp * error + gains_.ki * integral_ + gains_.kd * derivative_,
                                        -maxSteering, maxSteering);
-    // カーブでは旋回指令が大きいほど前進速度を下げ、黒線からの離脱を抑える。
-    return move("line_trace", cruiseSpeed / (1.0 + 0.45 * std::abs(steering)), steering, error);
+    // 旋回に必要な分を外輪の速度上限から引き、残りを前進速度に使う。
+    // PIDが要求した旋回量を維持したまま、直線では両輪を速度上限まで使う。
+    const double available = geometry_.radius * maxWheelSpeed_;
+    const double speed = std::max(0.0, available - geometry_.track * std::abs(steering) / 2.0);
+    return move("line_trace", speed, steering, error);
 }
 
 }  // namespace etsim

@@ -14,8 +14,8 @@ struct GroundColor {
 };
 
 struct LineTraceGains {
-    double kp = 2.8;
-    double ki = 0.65;
+    double kp = 2.25;
+    double ki = 0.45;
     double kd = 0.035;
 };
 
