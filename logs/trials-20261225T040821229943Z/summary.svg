@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="386" viewBox="0 0 820 386">
+<rect width="100%" height="100%" fill="#f5f7fa"/>
+<g font-family="sans-serif" font-size="14" fill="#182331">
+<text x="180" y="30">Finish rate</text><text x="510" y="30">Median finish time (s)</text>
+<text x="12" y="71">pid-1</text>
+<rect x="180" y="56" width="205" height="20" fill="#d9e2ec"/>
+<rect x="180" y="56" width="0.00" height="20" fill="#12635f"/>
+<rect x="510" y="56" width="205" height="20" fill="#d9e2ec"/>
+<rect x="510" y="56" width="0.00" height="20" fill="#315e9e"/>
+<text x="391" y="71">0%</text><text x="721" y="71">n/a</text>
+<text x="12" y="117">pid-2</text>
+<rect x="180" y="102" width="205" height="20" fill="#d9e2ec"/>
+<rect x="180" y="102" width="0.00" height="20" fill="#12635f"/>
+<rect x="510" y="102" width="205" height="20" fill="#d9e2ec"/>
+<rect x="510" y="102" width="0.00" height="20" fill="#315e9e"/>
+<text x="391" y="117">0%</text><text x="721" y="117">n/a</text>
+<text x="12" y="163">pid-3</text>
+<rect x="180" y="148" width="205" height="20" fill="#d9e2ec"/>
+<rect x="180" y="148" width="205.00" height="20" fill="#12635f"/>
+<rect x="510" y="148" width="205" height="20" fill="#d9e2ec"/>
+<rect x="510" y="148" width="205.00" height="20" fill="#315e9e"/>
+<text x="391" y="163">100%</text><text x="721" y="163">19.15</text>
+<text x="12" y="209">pid-4</text>
+<rect x="180" y="194" width="205" height="20" fill="#d9e2ec"/>
+<rect x="180" y="194" width="205.00" height="20" fill="#12635f"/>
+<rect x="510" y="194" width="205" height="20" fill="#d9e2ec"/>
+<rect x="510" y="194" width="205.00" height="20" fill="#315e9e"/>
+<text x="391" y="209">100%</text><text x="721" y="209">19.15</text>
+<text x="12" y="255">pid-5</text>
+<rect x="180" y="240" width="205" height="20" fill="#d9e2ec"/>
+<rect x="180" y="240" width="205.00" height="20" fill="#12635f"/>
+<rect x="510" y="240" width="205" height="20" fill="#d9e2ec"/>
+<rect x="510" y="240" width="204.66" height="20" fill="#315e9e"/>
+<text x="391" y="255">100%</text><text x="721" y="255">19.12</text>
+<text x="12" y="301">pid-6</text>
+<rect x="180" y="286" width="205" height="20" fill="#d9e2ec"/>
+<rect x="180" y="286" width="205.00" height="20" fill="#12635f"/>
+<rect x="510" y="286" width="205" height="20" fill="#d9e2ec"/>
+<rect x="510" y="286" width="204.57" height="20" fill="#315e9e"/>
+<text x="391" y="301">100%</text><text x="721" y="301">19.11</text>
+<text x="12" y="347">validation</text>
+<rect x="180" y="332" width="205" height="20" fill="#d9e2ec"/>
+<rect x="180" y="332" width="205.00" height="20" fill="#12635f"/>
+<rect x="510" y="332" width="205" height="20" fill="#d9e2ec"/>
+<rect x="510" y="332" width="204.49" height="20" fill="#315e9e"/>
+<text x="391" y="347">100%</text><text x="721" y="347">19.10</text>
+</g></svg>
