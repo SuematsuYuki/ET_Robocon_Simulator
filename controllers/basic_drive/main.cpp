@@ -148,7 +148,7 @@ int run(webots::Supervisor& robot, bool quit, bool trace) {
             } else {
                 std::cout << "Basic drive complete. CSV ";
             }
-            std::cout << std::filesystem::absolute(logPath) << std::endl;
+            std::cout << (overrideLog ? logPath : std::filesystem::absolute(logPath)) << std::endl;
             if (quit) {
                 robot.simulationQuit(status);
             }

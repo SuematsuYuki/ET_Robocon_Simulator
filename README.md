@@ -19,9 +19,26 @@ Webots が開くと、ロボットはL側のスタート付近から自動で直
 
 標準では公式モデルを軽量化した外観で起動します。外観を細部まで確認するには `bash ./run-simulator.sh --detailed-visual` を使います。詳細版は読み込みと描画に時間がかかります。
 
-起動スクリプトは Qt の `QT_SCALE_FACTOR=1.5` を設定し、メニュー、ツールバー、文字を含む Webots 全体を150%で表示します。この WSL ユーザーの `webots` コマンドとアプリメニューにも同じ設定を入れています。既に開いているウィンドウを閉じ、新しく起動すると反映されます。 [Qt High DPI](https://doc.qt.io/qt-6/highdpi.html)
+WSLg版の起動スクリプトは Qt の `QT_SCALE_FACTOR=1.5` を設定し、メニュー、ツールバー、文字を含む Webots 全体を150%で表示します。この WSL ユーザーの `webots` コマンドとアプリメニューにも同じ設定を入れています。既に開いているウィンドウを閉じ、新しく起動すると反映されます。 [Qt High DPI](https://doc.qt.io/qt-6/highdpi.html)
 
 このコマンドはワールドの一時コピーを開きます。Webots で保存するとその時点のカメラと車体の姿勢が一時コピーに記録され、次回起動時は元の設定から始まります。競技参考コースの設定を編集するときは `worlds/basic_2026.wbt` を直接開いてください。
+
+### Windows版Webotsで滑らかに表示する
+
+WSLgの3D表示がカクつく場合は、Ubuntuターミナルから `--windows` を付けて起動します。Windows版Webots R2027aと同梱のGCCを使い、同じC++コントローラーをWindows用にビルドしてから実行します。次の例はL側のセンサー仕様近似モードです。
+
+```bash
+cd ~/ET_Robocon_Simulator
+bash ./run-simulator.sh --windows --line-trace --sensor-profile=spec
+```
+
+R側は `--right` を追加します。Windows版は100%で表示し、3D画面の更新上限は60 FPSです。標準では軽量版を読み込みます。Blenderから書き出した軽量化前のメッシュを使う場合は、`--detailed-visual` を追加します。
+
+```bash
+bash ./run-simulator.sh --windows --detailed-visual --line-trace --sensor-profile=spec
+```
+
+`--windows` を省略するとWSLg上のLinux版で起動します。Windows版を標準の場所と別のディレクトリにインストールしている場合は、そのWSL上のパスを `ET_SIM_WINDOWS_WEBOTS_HOME` に指定してください。 [描画速度の計測結果](docs/test-specification.md#描画負荷の確認)
 
 ### ライントレース
 

@@ -6,6 +6,8 @@ world_name=basic_2026
 start_side=
 line_trace=0
 sensor_profile=ideal
+native_windows=0
+detailed_visual=0
 while (($#)); do
   case "$1" in
     --left) start_side=L ;;
@@ -14,6 +16,8 @@ while (($#)); do
     --line-trace) line_trace=1 ;;
     --sensor-profile=spec) sensor_profile=spec ;;
     --sensor-profile=ideal) sensor_profile=ideal ;;
+    --windows) native_windows=1 ;;
+    --detailed-visual) detailed_visual=1 ;;
     *) break ;;
   esac
   shift
@@ -35,5 +39,29 @@ if [[ $sensor_profile == spec ]]; then
   world_edits+=(-e 's/^([[:blank:]]*basicTimeStep[[:blank:]]+)[0-9.]+$/\12/'
     -e 's/SpikeDrive \{/SpikeDrive { sensorSpecifications TRUE/')
 fi
+if [[ $detailed_visual == 1 ]]; then
+  world_edits+=(-e 's/SpikeDrive \{/SpikeDrive { detailedVisual TRUE/')
+fi
+if [[ $native_windows == 1 ]]; then
+  world_edits+=(-e 's/^([[:blank:]]*FPS[[:blank:]]+)30$/\160/')
+fi
 sed -E -e '' "${world_edits[@]}" "$project_dir/worlds/$world_name.wbt" > "$run_world"
+
+if [[ $native_windows == 1 ]]; then
+  windows_home=${ET_SIM_WINDOWS_WEBOTS_HOME:-'/mnt/c/Program Files/Webots'}
+  windows_bin="$windows_home/msys64/ucrt64/bin"
+  if ! command -v wslpath >/dev/null || [[ ! -f "$windows_bin/webots.exe" ]]; then
+    printf '%s\n' 'Windows Webots was not found. Set ET_SIM_WINDOWS_WEBOTS_HOME to its WSL path.' >&2
+    exit 1
+  fi
+  bash "$project_dir/tools/build-windows-controller.sh" "$windows_home"
+  (
+    export ET_SIM_LINE_TRACE="$line_trace" QT_SCALE_FACTOR=1 QT_ENABLE_HIGHDPI_SCALING=0
+    export WSLENV="${WSLENV:+$WSLENV:}QT_SCALE_FACTOR/w:QT_ENABLE_HIGHDPI_SCALING/w:ET_SIM_LINE_TRACE/w:ET_SIM_QUIT/w:ET_SIM_LOG/pw"
+    cd -- "$windows_bin"
+    ./webots.exe --mode=realtime "$@" "$(wslpath -m "$run_world")"
+  )
+  exit
+fi
+
 ET_SIM_LINE_TRACE="$line_trace" QT_SCALE_FACTOR=1.5 "${ET_SIM_WEBOTS:-webots}" --mode=realtime "$@" "$run_world"

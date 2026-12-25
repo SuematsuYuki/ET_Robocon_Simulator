@@ -2,6 +2,8 @@
 /logs/
 /.vscode/
 /controllers/basic_drive/basic_drive
+/controllers/basic_drive/basic_drive.exe
+/controllers/basic_drive/windows-build.*.exe
 /worlds/.*.wbproj
 /worlds/run-validation.*.wbt
 __pycache__/
