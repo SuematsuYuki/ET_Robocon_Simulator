@@ -5,15 +5,18 @@ EXTERNPROTO "../protos/SpikeDrive.proto"
 WorldInfo {
   title "ET Robocon practice course"
   basicTimeStep 8
-  optimalThreadCount 1
   randomSeed 2027
   contactProperties [
     ContactProperties {
       material1 "tire"
       material2 "course"
-      coulombFriction [ 0.85 ]
+      coulombFriction [
+        0.85
+      ]
       bounce 0
-      forceDependentSlip [ 0.001 ]
+      forceDependentSlip [
+        0.001
+      ]
       bumpSound ""
       rollSound ""
       slideSound ""
@@ -21,7 +24,9 @@ WorldInfo {
     ContactProperties {
       material1 "skid"
       material2 "course"
-      coulombFriction [ 0.06 ]
+      coulombFriction [
+        0.06
+      ]
       bounce 0
       bumpSound ""
       rollSound ""
@@ -30,7 +35,9 @@ WorldInfo {
     ContactProperties {
       material1 "chassis"
       material2 "course"
-      coulombFriction [ 0.45 ]
+      coulombFriction [
+        0.45
+      ]
       bounce 0
       bumpSound ""
       rollSound ""
@@ -40,43 +47,74 @@ WorldInfo {
 }
 Viewpoint {
   orientation 1 0 0 0.26
-  position 0 -0.74 2.78
+  position -1.1707549870614757 -0.74 2.78
 }
-Background { skyColor [ 0.72 0.79 0.84 ] }
-DirectionalLight { direction -0.45 0.25 -1 intensity 2 ambientIntensity 0.5 }
+Background {
+  skyColor [
+    0.72 0.79 0.84
+  ]
+}
+DirectionalLight {
+  ambientIntensity 0.5
+  direction -0.45 0.25 -1
+  intensity 2
+}
 DEF COURSE Solid {
-  name "practice mat"
   translation 0 0 -0.025
-  contactMaterial "course"
   children [
     Shape {
-      appearance PBRAppearance { baseColor 0.93 0.94 0.93 roughness 1 metalness 0 }
-      geometry DEF FLOOR_BOX Box { size 2.60 1.80 0.05 }
+      appearance PBRAppearance {
+        baseColor 0.93 0.94 0.93
+        roughness 1
+        metalness 0
+      }
+      geometry DEF FLOOR_BOX Box {
+        size 2.6 1.8 0.05
+      }
     }
   ]
+  name "practice mat"
+  contactMaterial "course"
   boundingObject USE FLOOR_BOX
 }
 Pose {
   translation 0 -0.38 0.0005
   children [
     Shape {
-      appearance DEF INK PBRAppearance { baseColor 0.018 0.021 0.022 roughness 1 metalness 0 }
-      geometry Box { size 1.60 0.025 0.001 }
+      appearance DEF INK PBRAppearance {
+        baseColor 0.018 0.021 0.022
+        roughness 1
+        metalness 0
+      }
+      geometry Box {
+        size 1.6 0.025 0.001
+      }
     }
   ]
 }
 Pose {
   translation 0.24 -0.38 0.0005
   children [
-    Shape { appearance USE INK geometry Box { size 0.025 0.46 0.001 } }
+    Shape {
+      appearance USE INK
+      geometry Box {
+        size 0.025 0.46 0.001
+      }
+    }
   ]
 }
 Pose {
-  translation -0.40 -0.44 0.0005
+  translation -0.4 -0.44 0.0005
   children [
     Shape {
-      appearance PBRAppearance { baseColor 0.03 0.37 0.83 roughness 1 metalness 0 }
-      geometry Box { size 0.12 0.052 0.001 }
+      appearance PBRAppearance {
+        baseColor 0.03 0.37 0.83
+        roughness 1
+        metalness 0
+      }
+      geometry Box {
+        size 0.12 0.052 0.001
+      }
     }
   ]
 }
@@ -84,35 +122,58 @@ Pose {
   translation 0.43 -0.44 0.0005
   children [
     Shape {
-      appearance PBRAppearance { baseColor 0.79 0.10 0.08 roughness 1 metalness 0 }
-      geometry Box { size 0.12 0.052 0.001 }
+      appearance PBRAppearance {
+        baseColor 0.79 0.1 0.08
+        roughness 1
+        metalness 0
+      }
+      geometry Box {
+        size 0.12 0.052 0.001
+      }
     }
   ]
 }
 DEF TEST_BLOCK Solid {
   translation 0.87 0.41 0.055
-  name "fixed obstacle"
-  contactMaterial "course"
   children [
     Shape {
-      appearance PBRAppearance { baseColor 0.47 0.54 0.61 roughness 1 metalness 0 }
-      geometry DEF OBSTACLE_BOX Box { size 0.16 0.14 0.11 }
+      appearance PBRAppearance {
+        baseColor 0.47 0.54 0.61
+        roughness 1
+        metalness 0
+      }
+      geometry DEF OBSTACLE_BOX Box {
+        size 0.16 0.14 0.11
+      }
     }
   ]
+  name "fixed obstacle"
+  contactMaterial "course"
   boundingObject USE OBSTACLE_BOX
 }
 DEF TEST_STEP Solid {
   translation 0.56 0.49 0.004
-  name "8 mm step"
-  contactMaterial "course"
   children [
     Shape {
-      appearance PBRAppearance { baseColor 0.64 0.68 0.72 roughness 1 metalness 0 }
-      geometry DEF STEP_BOX Box { size 0.24 0.26 0.008 }
+      appearance PBRAppearance {
+        baseColor 0.64 0.68 0.72
+        roughness 1
+        metalness 0
+      }
+      geometry DEF STEP_BOX Box {
+        size 0.24 0.26 0.008
+      }
     }
   ]
+  name "8 mm step"
+  contactMaterial "course"
   boundingObject USE STEP_BOX
 }
 DEF SPIKE SpikeDrive {
-  translation -0.36 0.10 0.002
+  hidden position_0_0 2.4352611687100527
+  hidden position_0_1 10.422459303067807
+  hidden rotation_2 0 0.9999999999999999 0 2.4352611687100527
+  hidden rotation_3 0 -1 0 2.1439113112913657
+  translation -0.17993475390515148 0.09994544526087977 -5.117999675582213e-05
+  rotation 2.3335601068704516e-05 -2.7811124965523035e-05 0.9999999993409954 1.3962337081080631
 }

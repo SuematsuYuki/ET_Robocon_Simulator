@@ -6,13 +6,25 @@ ETロボコン2027向けに、実機が手元にない状態で競技用 C++ ソ
 
 ## WSL2 で起動する
 
-Ubuntu 24.04.4、Webots Linux 版 R2027a、GCC 13.3、CMake 3.28.3、WSLg で確認しました。コマンドはリポジトリのルートから実行します。`WEBOTS_HOME` には Webots の `include/controller` を含むインストール先を指定します。VS Code で作業する場合は WSL 側で `code .` を実行します。 [Webots のインストール資料](https://www.cyberbotics.com/doc/guide/installation-procedure) · [WSLg](https://github.com/microsoft/wslg)
+この作業環境では試作版はビルド済みです。Windows Terminal で **Ubuntu（WSL2）** を開き、次の2行を実行してください。
+
+```bash
+cd ~/ET_Robocon_Simulator
+webots --mode=realtime worlds/validation.wbt
+```
+
+Webots が開くと、ロボットは自動で直進、後退、左旋回を行い、約7秒で停止します。
+
+### 初回ビルド・再ビルド
+
+新しくクローンした場合や C++ コードを変更した場合は、リポジトリのルートで次のコマンドを実行します。`WEBOTS_HOME` には Webots の `include/controller` を含むインストール先を指定します。
 
 ```bash
 /usr/bin/cmake -S . -B build -DWEBOTS_HOME=/usr/local/webots
 /usr/bin/cmake --build build --parallel
-webots --mode=realtime worlds/validation.wbt
 ```
+
+Ubuntu 24.04.4、Webots Linux 版 R2027a、GCC 13.3、CMake 3.28.3、WSLg で確認しました。VS Code で作業する場合は WSL 側で `code .` を実行します。 [Webots のインストール資料](https://www.cyberbotics.com/doc/guide/installation-procedure) · [WSLg](https://github.com/microsoft/wslg)
 
 GUI の表示が不要な場合は WSLg のセッションで次のコマンドを実行します。走行完了時に Webots は自動で終了します。
 
