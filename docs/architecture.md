@@ -2,11 +2,13 @@
 
 ```mermaid
 flowchart LR
-    App[基本走行シナリオ] --> Control[差動二輪制御とオドメトリ]
-    Control -->|左右輪角速度| Adapter[Webots アダプター]
+    App[基本走行とライン追従] --> Control[差動二輪制御とオドメトリ]
+    Control -->|左右輪角速度| API[SPIKE-RT の公開 API]
+    API --> Adapter[Webots 仮想ドライバー]
     Adapter -->|ジョイント指令| Physics[車体 PROTO と ODE]
     Physics -->|車輪角度| Adapter
-    Adapter -->|車輪角度| Control
+    Adapter -->|車輪角度・センサー値| API
+    API --> Control
     Control --> Logger[CSV]
     Physics -->|Supervisor の座標・姿勢| Logger
     Logger --> Analysis[走行試験・実機データ比較]

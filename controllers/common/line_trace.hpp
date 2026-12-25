@@ -18,7 +18,7 @@ class LineTrace {
 public:
     LineTrace(Geometry geometry, double maxWheelSpeed);
     // シミュレーション時刻 [s] と前回からの時間 [s] を受け取り、左右輪の指令を返す。
-    DriveCommand update(double time, double dt, GroundColor ground);
+    DriveCommand update(double time, double dt, GroundColor ground, double reflection);
 
 private:
     DriveCommand move(const char* phase, double speed, double steering, double error) const;

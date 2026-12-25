@@ -39,17 +39,16 @@ DriveCommand LineTrace::move(const char* phase, double speed, double steering, d
     return {phase, {left * scale, right * scale}, false, false, error, steering * scale};
 }
 
-DriveCommand LineTrace::update(double time, double dt, GroundColor ground) {
+DriveCommand LineTrace::update(double time, double dt, GroundColor ground, double reflection) {
     if (time < settleTime) {
         return {"trace_settle", {0.0, 0.0}, true};
     }
 
-    const double brightness = ground.brightness();
-    const double error = (targetBrightness - brightness) / 50.0;
+    const double error = (targetBrightness - reflection) / 50.0;
     const bool blue = ground.blue - ground.red > 25.0 && ground.green - ground.red > 10.0;
     // 単発の色変化で停止しないように、青や白を連続で検知した時間を計測する。
     markerTime_ = blue ? markerTime_ + dt : 0.0;
-    whiteTime_ = foundEdge_ && brightness > 75.0 && !blue ? whiteTime_ + dt : 0.0;
+    whiteTime_ = foundEdge_ && reflection > 75.0 && !blue ? whiteTime_ + dt : 0.0;
 
     if (!stopPhase_) {
         if (markerTime_ >= 0.024) {
@@ -69,7 +68,7 @@ DriveCommand LineTrace::update(double time, double dt, GroundColor ground) {
 
     if (!foundEdge_) {
         // 車体は黒線の中央から出発する。まず低速で左に寄せ、白地との境界を見つける。
-        if (brightness < 32.0) {
+        if (reflection < 32.0) {
             return move("trace_seek", 0.055, 0.6, error);
         }
         foundEdge_ = true;

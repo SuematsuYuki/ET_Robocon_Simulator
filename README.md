@@ -28,13 +28,13 @@ bash ./run-simulator.sh --line-trace           # L側
 bash ./run-simulator.sh --line-trace --right   # R側
 ```
 
-START付近で黒線の左縁を検出し、下向きセンサーの平均輝度を使うPID制御で追従します。最初の青いラインマーカーでブレーキをかけます。追従中に白地の検知が続いた場合や時間上限に達した場合も停止します。
+START付近で黒線の左縁を検出し、SPIKE-RTの `pup_color_sensor_reflection` で得る反射率を使ってPID制御で追従します。最初の青いラインマーカーでブレーキをかけます。追従中に白地の検知が続いた場合や時間上限に達した場合も停止します。
 
 Webots下部の **Console** には、走行中に約1シミュレーション秒ごとと区間の切り替わりに、輝度、制御偏差、旋回指令、エンコーダーから推定した前進速度、左右輪の指令・実測速度を表示します。非表示の場合は **Tools → New Console** で開けます。 [Webots Console](https://www.cyberbotics.com/doc/guide/the-console)
 
-走行ログは `logs/line_trace.csv` に出力します。`line_brightness_pct` は制御に使った平均輝度、`line_error` は目標輝度との差を正規化した値、`line_steering_rad_s` は角速度指令です。PIDゲイン、目標輝度、速度、停止条件は `controllers/common/line_trace.cpp` で調整できます。変更後はC++を再ビルドしてください。
+走行ログは `logs/line_trace.csv` に出力します。`line_brightness_pct` は制御に使った反射率、`line_error` は目標反射率との差を正規化した値、`line_steering_rad_s` は車体の旋回角速度指令です。PIDゲイン、反射率の目標、速度、停止条件は `controllers/common/line_trace.cpp` で調整できます。変更後はC++を再ビルドしてください。
 
-`cruiseSpeed = 0.16` は直線時の基準速度で単位は m/s です。旋回指令が大きいほど基準速度から減速します。差動二輪の計算で左右輪の目標角速度（rad/s）に換算し、Webots の `Motor::setVelocity` に渡します。PWMデューティ比は指定していません。 [Webots Motor API](https://github.com/cyberbotics/webots/blob/master/docs/reference/motor.md)
+`cruiseSpeed` は直線時の基準速度 [m/s] です。旋回指令が大きいほど基準速度から減速します。差動二輪の計算で左右輪の目標速度を求め、整数の度毎秒に丸めて `pup_motor_set_speed` に渡します。 [SPIKE-RT モーター API](https://spike-rt.github.io/spike-rt/en/html/motor_8h_source.html)
 
 ### 初回ビルド・再ビルド
 
@@ -44,6 +44,8 @@ Webots下部の **Console** には、走行中に約1シミュレーション秒
 /usr/bin/cmake -S . -B build -DWEBOTS_HOME=/usr/local/webots
 /usr/bin/cmake --build build --parallel
 ```
+
+基本走行とライントレースは SPIKE-RT の公開ヘッダーを使います。既定の参照先は `~/etrobo/spike-rt` です。別の場所を使う場合はサブモジュールを含むソースツリーを `-DSPIKE_RT_ROOT=/path/to/spike-rt` で指定してください。走行コードは SPIKE-RT のモーター・センサーAPIと TOPPERS の時刻・待機APIを呼び、Webots 側は仮想ドライバーで応答します。 [SPIKE-RT API 互換対応表](docs/spike-rt-api.md)
 
 Ubuntu 24.04.4、Webots Linux 版 R2027a、GCC 13.3、CMake 3.28.3、WSLg で確認しました。VS Code で作業する場合は WSL 側で `code .` を実行します。 [Webots のインストール資料](https://www.cyberbotics.com/doc/guide/installation-procedure) · [WSLg](https://github.com/microsoft/wslg)
 
@@ -57,7 +59,7 @@ ET_SIM_QUIT=1 bash ./run-simulator.sh --batch --mode=fast --no-rendering --minim
 
 車体は `protos/SpikeDrive.proto`、コース寸法は `protos/BasicCourse2026.proto`、摩擦と乱数シードは `worlds/basic_2026.wbt`、基本走行の目標値は `controllers/common/drive.cpp` にあります。マット全体は2026年レプリカの公表寸法 **6.630 × 4.860 m**（のりしろを含む）です。公開コース図は縦横比を保ってマットの中央に配置しています。 [物理パラメーター一覧](docs/physics-parameters.md)
 
-`ground_r`、`ground_g`、`ground_b` は下向きカメラの中央画素の8ビットRGBです。`ground_brightness_pct` は同じ画素の輝度の近似値です。CSV には前方距離、Hub軸での角速度、側面フォース、アームエンコーダー角も出力します。基本走行中はアームを初期位置に保ちます。アームを動かす場合は Webots の `arm motor` に位置指令を渡します。
+`ground_r`、`ground_g`、`ground_b` は SPIKE-RT 互換 API の10ビット相当のRGBを8ビット表示に換算した値です。仮想カラーセンサーは基本走行では中央画素、ライン追従では視野の平均を使います。`ground_brightness_pct` は RGB から求めた表示用の輝度です。CSV には前方距離、Hub軸での角速度と加速度、側面フォース、アームエンコーダー角も出力します。アームは `pup_motor_hold` で初期位置に保ちます。
 
 ## 自動テスト
 

@@ -1,17 +1,14 @@
 #include "drive.hpp"
 #include "line_trace.hpp"
 
-#include <webots/Brake.hpp>
-#include <webots/Camera.hpp>
-#include <webots/DistanceSensor.hpp>
-#include <webots/Gyro.hpp>
-#include <webots/Motor.hpp>
-#include <webots/Node.hpp>
-#include <webots/PositionSensor.hpp>
-#include <webots/Supervisor.hpp>
-#include <webots/TouchSensor.hpp>
+#include "spike_robot.hpp"
+#include "webots_runtime.hpp"
 
-#include <algorithm>
+#include <kernel.h>
+#undef alignof  // ASP3 の GCC 用マクロから C++17 のキーワードを戻す。
+#include <webots/Node.hpp>
+#include <webots/Supervisor.hpp>
+
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
@@ -26,90 +23,6 @@
 
 namespace {
 
-class WebotsWheel {
-public:
-    WebotsWheel(webots::Robot& robot, const std::string& side, int period)
-        : motor_(robot.getMotor(side + " motor")),
-          encoder_(robot.getPositionSensor(side + " encoder")),
-          brake_(robot.getBrake(side + " brake")) {
-        if (!motor_ || !encoder_ || !brake_) {
-            throw std::runtime_error("missing Webots devices for " + side + " wheel");
-        }
-        encoder_->enable(period);
-        motor_->setPosition(INFINITY);
-        setVelocity(0.0, true);
-    }
-
-    double angle() const { return encoder_->getValue(); }
-    double maxSpeed() const { return motor_->getMaxVelocity(); }
-
-    void setVelocity(double speed, bool brake) {
-        constexpr double brakeDamping = 0.06;
-        brake_->setDampingConstant(brake ? brakeDamping : 0.0);
-        motor_->setVelocity(speed);
-    }
-
-private:
-    webots::Motor* motor_;
-    webots::PositionSensor* encoder_;
-    webots::Brake* brake_;
-};
-
-class ReHackSReadings {
-public:
-    ReHackSReadings(webots::Robot& robot, int period)
-        : color_(robot.getCamera("ground color")), distance_(robot.getDistanceSensor("front distance")),
-          gyro_(robot.getGyro("hub gyro")), force_(robot.getTouchSensor("side force")),
-          arm_(robot.getPositionSensor("arm encoder")) {
-        if (!color_ || !distance_ || !gyro_ || !force_ || !arm_) {
-            throw std::runtime_error("missing Re-HackS devices");
-        }
-        color_->enable(period);
-        distance_->enable(period);
-        gyro_->enable(period);
-        force_->enable(period);
-        arm_->enable(period);
-    }
-
-    etsim::GroundColor groundColor(bool average) const {
-        const auto* image = color_->getImage();
-        if (!image) {
-            throw std::runtime_error("missing ground color image");
-        }
-        const int width = color_->getWidth();
-        const int height = color_->getHeight();
-        const int left = average ? 0 : width / 2;
-        const int top = average ? 0 : height / 2;
-        const int columns = average ? width : 1;
-        const int rows = average ? height : 1;
-        etsim::GroundColor ground{};
-        for (int y = top; y < top + rows; ++y) {
-            for (int x = left; x < left + columns; ++x) {
-                ground.red += webots::Camera::imageGetRed(image, width, x, y);
-                ground.green += webots::Camera::imageGetGreen(image, width, x, y);
-                ground.blue += webots::Camera::imageGetBlue(image, width, x, y);
-            }
-        }
-        const int count = rows * columns;
-        return {ground.red / count, ground.green / count, ground.blue / count};
-    }
-
-    void write(std::ostream& csv, etsim::GroundColor ground) const {
-        const auto* gyro = gyro_->getValues();
-        csv << ',' << static_cast<int>(ground.red) << ',' << static_cast<int>(ground.green)
-            << ',' << static_cast<int>(ground.blue) << ',' << ground.brightness()
-            << ',' << distance_->getValue() << ',' << gyro[0] << ',' << gyro[1] << ',' << gyro[2]
-            << ',' << force_->getValue() << ',' << arm_->getValue();
-    }
-
-private:
-    webots::Camera* color_;
-    webots::DistanceSensor* distance_;
-    webots::Gyro* gyro_;
-    webots::TouchSensor* force_;
-    webots::PositionSensor* arm_;
-};
-
 etsim::Geometry readGeometry(const webots::Robot& robot) {
     std::istringstream config(robot.getCustomData());
     config.imbue(std::locale::classic());
@@ -123,18 +36,22 @@ etsim::Geometry readGeometry(const webots::Robot& robot) {
 
 void writeSample(std::ostream& csv, const webots::Node& robot, double time,
                  const etsim::DriveCommand& applied, const etsim::Pose& odom,
-                 etsim::Wheels angles, etsim::Wheels speeds, const ReHackSReadings& sensors,
-                 etsim::GroundColor center, double traceBrightness) {
+                 const etsim::SpikeReadings& sample) {
     const auto* position = robot.getPosition();
     const auto* orientation = robot.getOrientation();
     const double yaw = std::atan2(orientation[3], orientation[0]);
     csv << time << ',' << applied.phase << ','
         << position[0] << ',' << position[1] << ',' << position[2] << ',' << yaw << ','
         << odom.x << ',' << odom.y << ',' << odom.heading << ','
-        << angles.left << ',' << angles.right << ',' << speeds.left << ',' << speeds.right << ','
-        << applied.velocity.left << ',' << applied.velocity.right;
-    sensors.write(csv, center);
-    csv << ',' << traceBrightness << ',' << applied.lineError << ',' << applied.steering << '\n';
+        << sample.angles.left << ',' << sample.angles.right << ','
+        << sample.speeds.left << ',' << sample.speeds.right << ','
+        << applied.velocity.left << ',' << applied.velocity.right << ','
+        << std::lround(sample.ground.red) << ',' << std::lround(sample.ground.green) << ','
+        << std::lround(sample.ground.blue) << ',' << sample.ground.brightness() << ','
+        << sample.distance << ',' << sample.gyro[0] << ',' << sample.gyro[1] << ',' << sample.gyro[2] << ','
+        << sample.force << ',' << sample.armAngle << ','
+        << sample.reflection << ',' << applied.lineError << ',' << applied.steering << ','
+        << sample.acceleration[0] << ',' << sample.acceleration[1] << ',' << sample.acceleration[2] << '\n';
 }
 
 void writeTraceConsole(double time, const etsim::DriveCommand& applied, double brightness,
@@ -151,15 +68,14 @@ void writeTraceConsole(double time, const etsim::DriveCommand& applied, double b
 int run(webots::Supervisor& robot, bool quit, bool trace) {
     const int period = static_cast<int>(robot.getBasicTimeStep());
     const double dt = period / 1000.0;
+    etsim::WebotsSpikeRuntime runtime(robot, period, trace);
+    const auto periodUs = static_cast<RELTIM>(period) * 1000;
     const auto geometry = readGeometry(robot);
     auto* const self = robot.getSelf();
     if (!self) {
         throw std::runtime_error("basic_drive requires a Supervisor robot");
     }
-    WebotsWheel left(robot, "left", period);
-    WebotsWheel right(robot, "right", period);
-    ReHackSReadings sensors(robot, period);
-    const double maxSpeed = std::min(left.maxSpeed(), right.maxSpeed());
+    const double maxSpeed = runtime.maxWheelSpeed();
     etsim::BasicManeuvers maneuvers(geometry, maxSpeed);
     etsim::LineTrace lineTrace(geometry, maxSpeed);
 
@@ -178,28 +94,27 @@ int run(webots::Supervisor& robot, bool quit, bool trace) {
         << "left_encoder_rad,right_encoder_rad,left_speed_rad_s,right_speed_rad_s,"
         << "left_command_rad_s,right_command_rad_s,ground_r,ground_g,ground_b,ground_brightness_pct,"
         << "front_distance_m,hub_gyro_x_rad_s,hub_gyro_y_rad_s,hub_gyro_z_rad_s,side_force_n,arm_encoder_rad,"
-        << "line_brightness_pct,line_error,line_steering_rad_s\n";
+        << "line_brightness_pct,line_error,line_steering_rad_s,hub_accel_x_m_s2,hub_accel_y_m_s2,hub_accel_z_m_s2\n";
 
-    if (robot.step(period) == -1) {
+    if (dly_tsk(periodUs) != E_OK) {
         return EXIT_SUCCESS;
     }
-    etsim::Odometry odometry(geometry, {left.angle(), right.angle()});
+    etsim::SpikeRobot io;
+    auto sample = io.read();
+    etsim::Odometry odometry(geometry, sample.angles);
     etsim::DriveCommand applied{trace ? "trace_settle" : "settle", {0.0, 0.0}, true};
     std::string_view lastLoggedPhase;
     double nextConsoleTime = 0.0;
     do {
-        const etsim::Wheels angles{left.angle(), right.angle()};
-        if (!std::isfinite(angles.left) || !std::isfinite(angles.right)) {
-            throw std::runtime_error("invalid Webots encoder sample");
+        odometry.update(sample.angles, dt);
+        SYSTIM clockUs{};
+        if (get_tim(&clockUs) != E_OK) {
+            throw std::runtime_error("SPIKE-RT get_tim failed");
         }
-        const auto speeds = odometry.update(angles, dt);
-        const auto center = sensors.groundColor(false);
-        const auto ground = trace ? sensors.groundColor(true) : center;
-        const double time = robot.getTime();
-        const double brightness = ground.brightness();
-        writeSample(csv, *self, time, applied, odometry.pose(), angles, speeds, sensors, center, brightness);
+        const double time = clockUs / 1000000.0;
+        writeSample(csv, *self, time, applied, odometry.pose(), sample);
         if (trace && (time >= nextConsoleTime || lastLoggedPhase != applied.phase || applied.complete)) {
-            writeTraceConsole(time, applied, brightness, speeds, geometry.radius);
+            writeTraceConsole(time, applied, sample.reflection, sample.speeds, geometry.radius);
             lastLoggedPhase = applied.phase;
             nextConsoleTime = time + 1.0;
         }
@@ -216,19 +131,23 @@ int run(webots::Supervisor& robot, bool quit, bool trace) {
             if (quit) {
                 robot.simulationQuit(status);
             }
-            while (robot.step(period) != -1) {
+            while (dly_tsk(periodUs) == E_OK) {
             }
             return status;
         }
 
-        const auto next = trace ? lineTrace.update(time, dt, ground) : maneuvers.update(time, odometry);
+        const auto next = trace ? lineTrace.update(time, dt, sample.ground, sample.reflection)
+                                : maneuvers.update(time, odometry);
         if (next.brake != applied.brake || next.velocity.left != applied.velocity.left
             || next.velocity.right != applied.velocity.right) {
-            left.setVelocity(next.velocity.left, next.brake);
-            right.setVelocity(next.velocity.right, next.brake);
+            io.apply(next);
         }
         applied = next;
-    } while (robot.step(period) != -1);
+        if (dly_tsk(periodUs) != E_OK) {
+            break;
+        }
+        sample = io.read();
+    } while (true);
     return EXIT_SUCCESS;
 }
 

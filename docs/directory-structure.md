@@ -3,6 +3,7 @@
 ```text
 ET_Robocon_Simulator/
 ├── CMakeLists.txt
+├── compatibility/      SPIKE-RT の C API と Webots 仮想デバイスを接続
 ├── controllers/
 │   ├── basic_drive/     Webots のデバイス操作、シミュレーション時刻、CSV
 │   └── common/          C++ の走行シーケンスとオドメトリ
@@ -17,4 +18,4 @@ ET_Robocon_Simulator/
 
 ビルドすると `controllers/basic_drive/basic_drive` に実行ファイルを配置する。`build/` と `logs/` はテストと走行で生成する。
 
-SPIKE-RT 互換層と計測ツールの追加時に `compatibility/` と `calibration/` を作る。外部の形状や路面画像は、参照元の Webots ファイルに対する相対パスで `meshes/` または `textures/` を使う。
+計測ツールの追加時は `calibration/` を使う。外部の形状や路面画像は、参照元の Webots ファイルに対する相対パスで `meshes/` または `textures/` を使う。

@@ -71,6 +71,14 @@ def verify_log(log, competition):
     require(all(abs(row["true_z_m"]) < 0.015 for row in rows), "chassis fell or lifted")
 
     settled = phases["settle"][-1]
+    # SPIKE-RT reports integer degrees while the CSV and odometry use radians.
+    for row in rows:
+        for key in ("left_encoder_rad", "right_encoder_rad", "left_speed_rad_s", "right_speed_rad_s"):
+            degrees = math.degrees(row[key])
+            require(abs(degrees - round(degrees)) < 1e-6, f"non-integer SPIKE-RT value for {key}")
+        require(row["line_brightness_pct"].is_integer(), "SPIKE-RT reflection must be an integer percent")
+    gravity = math.hypot(*(settled[f"hub_accel_{axis}_m_s2"] for axis in "xyz"))
+    require(9.5 < gravity < 10.1, f"unexpected stationary acceleration {gravity:.3f} m/s²")
     forward = phases["brake_forward"][-1]
     reverse = phases["brake_reverse"][-1]
     turned = phases["complete"][-1]
