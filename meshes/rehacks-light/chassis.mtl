@@ -1,0 +1,77 @@
+newmtl Material_0_c
+Kd 0.0152085 0.0152085 0.0152085
+Ks 0.12 0.12 0.12
+Ns 40
+d 1.000000
+illum 2
+
+newmtl Material_14_c
+Kd 0.9130986 0.6104956 0.0284260
+Ks 0.12 0.12 0.12
+Ns 40
+d 1.000000
+illum 2
+
+newmtl Material_15_c
+Kd 0.8879231 0.8962694 0.8879231
+Ks 0.12 0.12 0.12
+Ns 40
+d 1.000000
+illum 2
+
+newmtl Material_19_c
+Kd 0.6795425 0.5583404 0.3185468
+Ks 0.12 0.12 0.12
+Ns 40
+d 1.000000
+illum 2
+
+newmtl Material_1_c
+Kd 0.0040247 0.1412633 0.4072402
+Ks 0.12 0.12 0.12
+Ns 40
+d 1.000000
+illum 2
+
+newmtl Material_26_c
+Kd 0.2874408 0.0409152 0.1878208
+Ks 0.12 0.12 0.12
+Ns 40
+d 1.000000
+illum 2
+
+newmtl Material_322_c
+Kd 0.1384316 0.5457245 0.7605245
+Ks 0.12 0.12 0.12
+Ns 40
+d 1.000000
+illum 2
+
+newmtl Material_4_c
+Kd 0.5520114 0.0212190 0.0109601
+Ks 0.12 0.12 0.12
+Ns 40
+d 1.000000
+illum 2
+
+newmtl Material_511_c
+Kd 0.9559733 0.9559733 0.9559733
+Ks 0.12 0.12 0.12
+Ns 40
+d 1.000000
+illum 2
+
+newmtl Material_71_c
+Kd 0.3662526 0.3613068 0.3712377
+Ks 0.12 0.12 0.12
+Ns 40
+d 1.000000
+illum 2
+
+newmtl Material_72_c
+Kd 0.1247718 0.1144354 0.1195384
+Ks 0.12 0.12 0.12
+Ns 40
+d 1.000000
+illum 2
+

@@ -71,7 +71,8 @@ DriveCommand BasicManeuvers::update(double time, const Odometry& odometry) {
             const double remaining = direction * (stage.target - progress);
             // その場旋回の残り角を、タイヤ中心が進む残り距離 [m] にそろえる。
             const double wheelDistance = turning ? remaining * geometry_.track / 2.0 : remaining;
-            if (wheelDistance > 0.0015) {
+            // 距離と角度をそれぞれの単位で判定し、トレッド変更で停止角の許容差が変わらないようにする。
+            if (remaining > (turning ? 0.018 : 0.0015)) {
                 if (elapsed >= timeout) {
                     throw std::runtime_error(std::string("maneuver timed out: ") + stage.name);
                 }

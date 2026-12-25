@@ -2,7 +2,7 @@
 
 ETロボコン2027向けに、実機が手元にない状態で競技用 C++ ソフトウェアを開発・検証するための Webots プロジェクトです。
 
-走行体は、ETロボコンの公開写真を基にした **Re-HackS の試作モデル**です。SPIKE Prime Hub、直径56 mmの左右駆動輪、1モーターのフォークアーム、前方下部のカラーセンサー、前方上部の距離センサー、Hub内のジャイロ、側面フォースセンサーを配置しています。車輪径と部品構成は公開資料に基づき、取付寸法・質量・重心などは仮値です。 [ETロボコン2026 開催発表会資料](https://docs.etrobo.jp/rules/2026/20260213_presentation_tec.pdf#page=6)
+走行体は、公式LDrawデータを取り込んだ `ReHackS.blend` を基にしています。車体、左右輪、アーム、後部フレームと支持球は別メッシュです。CADから確認した車輪径は56 mm、トレッドは112 mmです。カラーセンサーはCADの組み付けどおりアームに連動します。質量や重心、慣性などは仮値です。 [BlenderからWebotsへの変換手順](docs/rehacks-mesh.md)
 
 既定のワールドには、提示された2026年ベーシック・アプライド共通のL/Rコース図を使っています。スタート直線で、エンコーダーによる **0.40 m 直進 → 停止 → 0.22 m 後退 → 停止 → 左に 90° 旋回 → 停止**のデモを実行します。CSV で Webots の真値とオドメトリを比較し、センサー出力とアーム角度を確認できます。 [ETロボコン2026 開催発表会のコース全体図](https://docs.etrobo.jp/rules/2026/20260213_presentation_tec.pdf#page=10)
 
@@ -17,6 +17,8 @@ bash ./run-simulator.sh
 
 Webots が開くと、ロボットはL側のスタート付近から自動で直進、後退、左旋回を行い、約7秒で停止します。R側へ切り替えるには `bash ./run-simulator.sh --right`、従来の障害物と段差のある検証用コースを開くには `bash ./run-simulator.sh --practice` を実行します。
 
+標準では公式モデルを軽量化した外観で起動します。外観を細部まで確認するには `bash ./run-simulator.sh --detailed-visual` を使います。詳細版は読み込みと描画に時間がかかります。
+
 起動スクリプトは Qt の `QT_SCALE_FACTOR=1.5` を設定し、メニュー、ツールバー、文字を含む Webots 全体を150%で表示します。この WSL ユーザーの `webots` コマンドとアプリメニューにも同じ設定を入れています。既に開いているウィンドウを閉じ、新しく起動すると反映されます。 [Qt High DPI](https://doc.qt.io/qt-6/highdpi.html)
 
 このコマンドはワールドの一時コピーを開きます。Webots で保存するとその時点のカメラと車体の姿勢が一時コピーに記録され、次回起動時は元の設定から始まります。競技参考コースの設定を編集するときは `worlds/basic_2026.wbt` を直接開いてください。
@@ -29,6 +31,12 @@ bash ./run-simulator.sh --line-trace --right   # R側
 ```
 
 START付近で黒線の左縁を検出し、SPIKE-RTの `pup_color_sensor_reflection` で得る反射率を使ってPID制御で追従します。最初の青いラインマーカーでブレーキをかけます。追従中に白地の検知が続いた場合や時間上限に達した場合も停止します。
+
+描画が重く、走行結果をCSVで確認する場合は、次のコマンドで3D画面の描画を省略できます。カラーセンサーとライントレースは動作し、青マーカーで停止すると自動で終了します。
+
+```bash
+ET_SIM_QUIT=1 bash ./run-simulator.sh --line-trace --batch --mode=fast --no-rendering --minimize
+```
 
 Webots下部の **Console** には、走行中に約1シミュレーション秒ごとと区間の切り替わりに、輝度、制御偏差、旋回指令、エンコーダーから推定した前進速度、左右輪の指令・実測速度を表示します。非表示の場合は **Tools → New Console** で開けます。 [Webots Console](https://www.cyberbotics.com/doc/guide/the-console)
 

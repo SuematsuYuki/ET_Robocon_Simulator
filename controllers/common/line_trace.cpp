@@ -12,7 +12,7 @@ constexpr double seekTimeout = 3.0;
 constexpr double runTimeout = 90.0;
 constexpr double brakeTime = 0.40;
 // 直線の基準速度 [m/s]。たとえば 0.25 は直線を 1 秒で 25 cm 進む目標。
-constexpr double cruiseSpeed = 0.25;
+constexpr double cruiseSpeed = 0.50;
 // 黒線と白地の境界で狙う輝度 [%]。PID は偏差から車体の旋回角速度 [rad/s] を求める。
 constexpr double targetBrightness = 50.0;
 constexpr double kp = 2.8;

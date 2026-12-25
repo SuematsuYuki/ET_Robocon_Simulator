@@ -3,6 +3,7 @@
 EXTERNPROTO "../protos/SpikeDrive.proto"
 
 WorldInfo {
+  FPS 30
   title "ET Robocon practice course"
   basicTimeStep 8
   randomSeed 2027

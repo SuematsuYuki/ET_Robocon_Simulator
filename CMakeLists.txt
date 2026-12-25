@@ -90,8 +90,11 @@ if(BUILD_TESTING)
         add_test(NAME webots_sensor_specifications COMMAND "${Python3_EXECUTABLE}"
             "${PROJECT_SOURCE_DIR}/tests/webots_line_trace.py" "${PROJECT_SOURCE_DIR}/run-simulator.sh"
             "${webots_for_test}" --spec)
+        add_test(NAME webots_rehacks_arm COMMAND "${Python3_EXECUTABLE}"
+            "${PROJECT_SOURCE_DIR}/tests/webots_rehacks_arm.py" "${webots_for_test}" "${PROJECT_SOURCE_DIR}")
         set_tests_properties(webots_basic_drive webots_course_2026 PROPERTIES TIMEOUT 120 RUN_SERIAL ON)
         set_tests_properties(webots_line_trace PROPERTIES TIMEOUT 200 RUN_SERIAL ON)
         set_tests_properties(webots_sensor_specifications PROPERTIES TIMEOUT 200 RUN_SERIAL ON)
+        set_tests_properties(webots_rehacks_arm PROPERTIES TIMEOUT 100 RUN_SERIAL ON)
     endif()
 endif()
