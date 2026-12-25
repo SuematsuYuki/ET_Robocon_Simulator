@@ -85,7 +85,7 @@ public:
 }  // namespace
 
 struct WebotsSpikeState {
-    WebotsSpikeState(webots::Robot& robot, int periodMs, bool averageColor, bool specifications)
+    WebotsSpikeState(webots::Robot& robot, int periodMs, bool averageColor, bool specifications, SensorTrial trial)
         : robot(robot), periodMs(periodMs), averageColor(averageColor), specifications(specifications),
           peripheralPeriodMs(specifications ? sensorParameters.peripheralPeriodMs : periodMs),
           motors{VirtualMotor(robot, "left", peripheralPeriodMs, ports.leftForward),
@@ -93,7 +93,8 @@ struct WebotsSpikeState {
                  VirtualMotor(robot, "arm", peripheralPeriodMs, PUP_DIRECTION_CLOCKWISE)},
           color(robot.getCamera("ground color")), distance(robot.getDistanceSensor("front distance")),
           force(robot.getTouchSensor("side force")), gyro(robot.getGyro("hub gyro")),
-          acceleration(robot.getAccelerometer("hub accelerometer")) {
+          acceleration(robot.getAccelerometer("hub accelerometer")), trial(trial), random(trial.seed),
+          colorRandom(trial.seed) {
         if (!color || !distance || !force || !gyro || !acceleration) {
             throw std::runtime_error("missing Re-HackS Webots sensors");
         }
@@ -161,7 +162,11 @@ struct WebotsSpikeState {
         raw.distance = distance->getValue();
         raw.force = force->getValue();
 
-        const auto code = [](double value) { return static_cast<uint16_t>(std::lround(value * 1023.0 / 255.0)); };
+        // RGBに共通の明るさノイズを加え、同じサンプルからRGBと反射率を返す。
+        const double offset = trial.colorNoisePct == 0.0 ? 0.0 : colorNormal(colorRandom) * trial.colorNoisePct * 2.55;
+        const auto code = [offset](double value) {
+            return static_cast<uint16_t>(std::lround(std::clamp(value + offset, 0.0, 255.0) * 1023.0 / 255.0));
+        };
         sampledRgb = {code(raw.rgb[0]), code(raw.rgb[1]), code(raw.rgb[2])};
         distanceMm = specifications ? nominalDistanceMm(raw.distance, noise(settings.distanceNoiseM))
                                     : std::lround(raw.distance * 1000.0);
@@ -191,8 +196,11 @@ struct WebotsSpikeState {
     std::array<double, 3> accelMmS2{};
     int32_t distanceMm = 0;
     double forceN = 0.0;
-    std::mt19937 random{sensorParameters.seed};
+    const SensorTrial trial;
+    std::mt19937 random;
     std::normal_distribution<double> normal;
+    std::mt19937 colorRandom;
+    std::normal_distribution<double> colorNormal;
 };
 
 namespace {
@@ -227,7 +235,8 @@ pbio_error_t commandMotor(pup_motor_t* handle, Action action) {
 
 }  // namespace
 
-WebotsSpikeRuntime::WebotsSpikeRuntime(webots::Robot& robot, int periodMs, bool averageColor, bool specifications) {
+WebotsSpikeRuntime::WebotsSpikeRuntime(webots::Robot& robot, int periodMs, bool averageColor, bool specifications,
+                                       SensorTrial trial) {
     if (active || periodMs <= 0) {
         throw std::runtime_error("invalid Webots SPIKE-RT runtime configuration");
     }
@@ -235,7 +244,7 @@ WebotsSpikeRuntime::WebotsSpikeRuntime(webots::Robot& robot, int periodMs, bool 
                           || sensorParameters.controlPeriodMs % periodMs != 0)) {
         throw std::runtime_error("sensor and control periods must be multiples of the physics step");
     }
-    state_ = std::make_unique<WebotsSpikeState>(robot, periodMs, averageColor, specifications);
+    state_ = std::make_unique<WebotsSpikeState>(robot, periodMs, averageColor, specifications, trial);
     active = state_.get();
 }
 

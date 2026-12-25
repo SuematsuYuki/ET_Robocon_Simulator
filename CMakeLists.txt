@@ -92,9 +92,13 @@ if(BUILD_TESTING)
             "${webots_for_test}" --spec)
         add_test(NAME webots_rehacks_arm COMMAND "${Python3_EXECUTABLE}"
             "${PROJECT_SOURCE_DIR}/tests/webots_rehacks_arm.py" "${webots_for_test}" "${PROJECT_SOURCE_DIR}")
+        add_test(NAME webots_automated_trials COMMAND "${Python3_EXECUTABLE}"
+            "${PROJECT_SOURCE_DIR}/tests/webots_automated_trials.py"
+            "${PROJECT_SOURCE_DIR}/tools/run-trials.py" "${webots_for_test}" "$<TARGET_FILE:basic_drive>")
         set_tests_properties(webots_basic_drive webots_course_2026 PROPERTIES TIMEOUT 120 RUN_SERIAL ON)
         set_tests_properties(webots_line_trace PROPERTIES TIMEOUT 200 RUN_SERIAL ON)
         set_tests_properties(webots_sensor_specifications PROPERTIES TIMEOUT 200 RUN_SERIAL ON)
         set_tests_properties(webots_rehacks_arm PROPERTIES TIMEOUT 100 RUN_SERIAL ON)
+        set_tests_properties(webots_automated_trials PROPERTIES TIMEOUT 290 RUN_SERIAL ON)
     endif()
 endif()

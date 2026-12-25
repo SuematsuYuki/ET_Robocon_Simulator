@@ -12,9 +12,15 @@ namespace etsim {
 
 struct WebotsSpikeState;
 
+struct SensorTrial {
+    uint32_t seed = sensorParameters.seed;
+    double colorNoisePct = 0.0;
+};
+
 class WebotsSpikeRuntime {
 public:
-    WebotsSpikeRuntime(webots::Robot& robot, int periodMs, bool averageColor, bool specifications);
+    WebotsSpikeRuntime(webots::Robot& robot, int periodMs, bool averageColor, bool specifications,
+                       SensorTrial trial = {});
     ~WebotsSpikeRuntime();
 
     double maxWheelSpeed() const;

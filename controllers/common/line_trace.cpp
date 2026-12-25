@@ -15,9 +15,6 @@ constexpr double brakeTime = 0.40;
 constexpr double cruiseSpeed = 0.70;
 // 黒線と白地の境界で狙う輝度 [%]。PID は偏差から車体の旋回角速度 [rad/s] を求める。
 constexpr double targetBrightness = 50.0;
-constexpr double kp = 2.8;
-constexpr double ki = 0.65;
-constexpr double kd = 0.035;
 constexpr double maxSteering = 2.1;
 
 }  // namespace
@@ -26,8 +23,8 @@ double GroundColor::brightness() const {
     return 100.0 * (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255.0;
 }
 
-LineTrace::LineTrace(Geometry geometry, double maxWheelSpeed)
-    : geometry_(geometry), maxWheelSpeed_(maxWheelSpeed) {}
+LineTrace::LineTrace(Geometry geometry, double maxWheelSpeed, LineTraceGains gains)
+    : geometry_(geometry), maxWheelSpeed_(maxWheelSpeed), gains_(gains) {}
 
 DriveCommand LineTrace::move(const char* phase, double speed, double steering, double error) const {
     // 車体の前進速度 [m/s] と旋回角速度 [rad/s] から左右輪の目標角速度 [rad/s] に換算する。
@@ -79,12 +76,12 @@ DriveCommand LineTrace::update(double time, double dt, GroundColor ground, doubl
     derivative_ += dt / (0.075 + dt) * ((error - previousError_) / dt - derivative_);
     previousError_ = error;
     const double candidate = std::clamp(integral_ + error * dt, -0.45, 0.45);
-    const double unsaturated = kp * error + ki * candidate + kd * derivative_;
+    const double unsaturated = gains_.kp * error + gains_.ki * candidate + gains_.kd * derivative_;
     // 旋回指令が上限を超えるとき、偏差を打ち消す方向に働く場合だけ積分を更新する。
     if (std::abs(unsaturated) < maxSteering || unsaturated * error < 0.0) {
         integral_ = candidate;
     }
-    const double steering = std::clamp(kp * error + ki * integral_ + kd * derivative_,
+    const double steering = std::clamp(gains_.kp * error + gains_.ki * integral_ + gains_.kd * derivative_,
                                        -maxSteering, maxSteering);
     // カーブでは旋回指令が大きいほど前進速度を下げ、黒線からの離脱を抑える。
     return move("line_trace", cruiseSpeed / (1.0 + 0.45 * std::abs(steering)), steering, error);

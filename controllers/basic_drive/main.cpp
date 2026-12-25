@@ -6,12 +6,14 @@
 
 #include <kernel.h>
 #undef alignof  // ASP3 の GCC 用マクロから C++17 のキーワードを戻す。
+#include <webots/Emitter.hpp>
 #include <webots/Node.hpp>
 #include <webots/Supervisor.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -28,6 +30,18 @@ struct RobotConfig {
     etsim::Geometry geometry;
     bool sensorSpecifications = false;
 };
+
+double trialParameter(const char* name, double fallback) {
+    const char* text = std::getenv(name);
+    if (!text) return fallback;
+    std::istringstream input(text);
+    input.imbue(std::locale::classic());
+    double value;
+    if (!(input >> value) || !std::isfinite(value) || value < 0.0 || !(input >> std::ws).eof()) {
+        throw std::runtime_error(std::string("invalid trial parameter ") + name);
+    }
+    return value;
+}
 
 RobotConfig readRobotConfig(const webots::Robot& robot) {
     std::istringstream config(robot.getCustomData());
@@ -78,14 +92,27 @@ void writeTraceConsole(double time, const etsim::DriveCommand& applied, double b
               << " measured=" << measured.left << '/' << measured.right << " rad/s" << std::endl;
 }
 
-int run(webots::Supervisor& robot, bool quit, bool trace) {
+int run(webots::Supervisor& robot, bool quit, bool trace, webots::Emitter* trialStatus) {
     const int period = static_cast<int>(robot.getBasicTimeStep());
     const auto config = readRobotConfig(robot);
     const bool specifications = config.sensorSpecifications;
     const auto geometry = config.geometry;
     const int controlMs = specifications ? etsim::sensorParameters.controlPeriodMs : period;
     const double dt = controlMs / 1000.0;
-    etsim::WebotsSpikeRuntime runtime(robot, period, trace, specifications);
+    etsim::SensorTrial sensorTrial;
+    etsim::LineTraceGains gains;
+    if (trialStatus) {
+        gains.kp = trialParameter("ET_TRIAL_KP", gains.kp);
+        gains.ki = trialParameter("ET_TRIAL_KI", gains.ki);
+        gains.kd = trialParameter("ET_TRIAL_KD", gains.kd);
+        const double seed = trialParameter("ET_TRIAL_SEED", sensorTrial.seed);
+        if (seed > 4294967295.0 || seed != std::floor(seed)) {
+            throw std::runtime_error("invalid ET_TRIAL_SEED");
+        }
+        sensorTrial.seed = static_cast<uint32_t>(seed);
+        sensorTrial.colorNoisePct = trialParameter("ET_TRIAL_COLOR_NOISE", 0.0);
+    }
+    etsim::WebotsSpikeRuntime runtime(robot, period, trace, specifications, sensorTrial);
     const auto periodUs = static_cast<RELTIM>(controlMs) * 1000;
     auto* const self = robot.getSelf();
     if (!self) {
@@ -93,7 +120,7 @@ int run(webots::Supervisor& robot, bool quit, bool trace) {
     }
     const double maxSpeed = runtime.maxWheelSpeed();
     etsim::BasicManeuvers maneuvers(geometry, maxSpeed);
-    etsim::LineTrace lineTrace(geometry, maxSpeed);
+    etsim::LineTrace lineTrace(geometry, maxSpeed, gains);
 
     const char* overrideLog = std::getenv("ET_SIM_LOG");
     const char* defaultLog = trace ? "../../logs/line_trace.csv" : "../../logs/basic_drive.csv";
@@ -136,6 +163,7 @@ int run(webots::Supervisor& robot, bool quit, bool trace) {
         writeSample(csv, *self, time, applied, odometry.pose(), sample, runtime.rawReadings());
         if (trace && (time >= nextConsoleTime || lastLoggedPhase != applied.phase || applied.complete)) {
             writeTraceConsole(time, applied, sample.reflection, sample.speeds, geometry.radius);
+            if (trialStatus) csv.flush();
             lastLoggedPhase = applied.phase;
             nextConsoleTime = time + 1.0;
         }
@@ -149,7 +177,9 @@ int run(webots::Supervisor& robot, bool quit, bool trace) {
                 std::cout << "Basic drive complete. CSV ";
             }
             std::cout << (overrideLog ? logPath : std::filesystem::absolute(logPath)) << std::endl;
-            if (quit) {
+            if (trialStatus) {
+                trialStatus->send(applied.phase, static_cast<int>(std::strlen(applied.phase) + 1));
+            } else if (quit) {
                 robot.simulationQuit(status);
             }
             while (dly_tsk(periodUs) == E_OK) {
@@ -178,11 +208,19 @@ int main() {
     webots::Supervisor robot;
     const char* quit = std::getenv("ET_SIM_QUIT");
     const char* trace = std::getenv("ET_SIM_LINE_TRACE");
+    const bool testing = std::getenv("ET_SIM_TRIAL") != nullptr;
+    auto* trialStatus = testing ? robot.getEmitter("trial status") : nullptr;
     try {
-        return run(robot, quit && std::string(quit) == "1", trace && std::string(trace) == "1");
+        if (testing && !trialStatus) throw std::runtime_error("missing trial status emitter");
+        return run(robot, quit && std::string(quit) == "1", trace && std::string(trace) == "1", trialStatus);
     } catch (const std::exception& error) {
         std::cerr << "basic_drive: " << error.what() << std::endl;
-        robot.simulationQuit(EXIT_FAILURE);
+        if (trialStatus) {
+            constexpr char status[] = "controller_error";
+            trialStatus->send(status, sizeof(status));
+        } else {
+            robot.simulationQuit(EXIT_FAILURE);
+        }
         robot.step(static_cast<int>(robot.getBasicTimeStep()));
         return EXIT_FAILURE;
     }

@@ -57,7 +57,7 @@ ET_SIM_QUIT=1 bash ./run-simulator.sh --line-trace --batch --mode=fast --no-rend
 
 Webots下部の **Console** には、走行中に約1シミュレーション秒ごとと区間の切り替わりに、輝度、制御偏差、旋回指令、エンコーダーから推定した前進速度、左右輪の指令・実測速度を表示します。非表示の場合は **Tools → New Console** で開けます。 [Webots Console](https://www.cyberbotics.com/doc/guide/the-console)
 
-走行ログは `logs/line_trace.csv` に出力します。`line_brightness_pct` は制御に使った反射率、`line_error` は目標反射率との差を正規化した値、`line_steering_rad_s` は車体の旋回角速度指令です。PIDゲイン、反射率の目標、速度、停止条件は `controllers/common/line_trace.cpp` で調整できます。変更後はC++を再ビルドしてください。
+走行ログは `logs/line_trace.csv` に出力します。`line_brightness_pct` は制御に使った反射率、`line_error` は目標反射率との差を正規化した値、`line_steering_rad_s` は車体の旋回角速度指令です。既定のPIDゲインは `controllers/common/line_trace.hpp`、反射率の目標、速度、停止条件は `controllers/common/line_trace.cpp` で調整できます。変更後はC++を再ビルドしてください。
 
 `cruiseSpeed` は直線時の基準速度 [m/s] です。旋回指令が大きいほど基準速度から減速します。差動二輪の計算で左右輪の目標速度を求め、整数の度毎秒に丸めて `pup_motor_set_speed` に渡します。 [SPIKE-RT モーター API](https://spike-rt.github.io/spike-rt/en/html/motor_8h_source.html)
 
@@ -113,6 +113,18 @@ ET_SIM_QUIT=1 bash ./run-simulator.sh --batch --mode=fast --no-rendering --minim
 車体は `protos/SpikeDrive.proto`、コース寸法は `protos/BasicCourse2026.proto`、摩擦と乱数シードは `worlds/basic_2026.wbt`、基本走行の目標値は `controllers/common/drive.cpp` にあります。マット全体は2026年レプリカの公表寸法 **6.630 × 4.860 m**（のりしろを含む）です。公開コース図は縦横比を保ってマットの中央に配置しています。 [物理パラメーター一覧](docs/physics-parameters.md)
 
 `ground_r`、`ground_g`、`ground_b` は SPIKE-RT 互換 API の10ビット相当のRGBを8ビット表示に換算した値です。仮想カラーセンサーは基本走行では中央画素、ライン追従では視野の平均を使います。`ground_brightness_pct` は RGB から求めた表示用の輝度です。CSV には前方距離、Hub軸での角速度と加速度、側面フォース、アームエンコーダー角も出力します。アームは `pup_motor_hold` で初期位置に保ちます。
+
+## 自動走行試験
+
+Ubuntu（WSL2）でLinux版WebotsとC++コントローラーを用意し、次を実行します。L/Rを交互に走らせ、最初の青マーカーまでの完走率・時間・失敗原因を集計します。画面の描画を省き、センサー仕様近似モードを既定で使用します。
+
+```bash
+cd ~/ET_Robocon_Simulator
+/usr/bin/cmake --build build --parallel
+python3 tools/run-trials.py --trials 20 --seed 2027
+```
+
+PIDを探索するには `--kp 2.4,2.8,3.2 --ki 0.5,0.65 --kd 0.035` のように候補を指定します。結果は `logs/trials-日時/` にCSVとSVGで保存します。 [PID探索・ソース変更前後の比較手順](docs/automated-trials.md)
 
 ## 自動テスト
 

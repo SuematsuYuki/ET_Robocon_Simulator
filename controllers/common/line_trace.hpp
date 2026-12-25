@@ -13,10 +13,16 @@ struct GroundColor {
     double brightness() const;  // RGB から求めた 0〜100% の輝度
 };
 
+struct LineTraceGains {
+    double kp = 2.8;
+    double ki = 0.65;
+    double kd = 0.035;
+};
+
 // 下向きセンサーで黒線の左縁を追従し、青マーカーを検出したら制動する。
 class LineTrace {
 public:
-    LineTrace(Geometry geometry, double maxWheelSpeed);
+    LineTrace(Geometry geometry, double maxWheelSpeed, LineTraceGains gains = {});
     // シミュレーション時刻 [s] と前回からの時間 [s] を受け取り、左右輪の指令を返す。
     DriveCommand update(double time, double dt, GroundColor ground, double reflection);
 
@@ -25,6 +31,7 @@ private:
 
     Geometry geometry_;
     double maxWheelSpeed_;
+    LineTraceGains gains_;
     bool foundEdge_ = false;
     double previousError_ = 0.0;
     double integral_ = 0.0;

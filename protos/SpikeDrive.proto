@@ -7,6 +7,7 @@ PROTO SpikeDrive [
   field SFString controller "basic_drive"
   field SFBool sensorSpecifications FALSE
   field SFBool detailedVisual FALSE
+  field SFBool trialReporting FALSE
   field SFVec3f chassisSize 0.116 0.090 0.036
   field SFFloat chassisClearance 0.029
   field SFFloat chassisMass 0.570
@@ -64,6 +65,9 @@ PROTO SpikeDrive [
     customData "%<= radius >% %<= fields.trackWidth.value >% %<= sensorSpecifications ? 1 : 0 >%"
     contactMaterial IS chassisMaterial
     children [
+      %< if (fields.trialReporting.value) { >%
+        Emitter { name "trial status" channel 43 }
+      %< } >%
       CadShape { url [ "%<= meshDirectory >%/chassis.obj" ] }
       CadShape { url [ "%<= meshDirectory >%/upper_body.obj" ] }
       CadShape { url [ "%<= meshDirectory >%/rear_frame.obj" ] }
