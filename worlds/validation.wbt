@@ -46,8 +46,9 @@ WorldInfo {
   ]
 }
 Viewpoint {
-  orientation 1 0 0 0.26
-  position -1.1707549870614757 -0.74 2.78
+  # The local +X axis points toward the center of the practice mat.
+  orientation -0.49915372 0.49915372 0.70830158 1.90904107
+  position 0 -1.25 3.5
 }
 Background {
   skyColor [
@@ -170,10 +171,5 @@ DEF TEST_STEP Solid {
   boundingObject USE STEP_BOX
 }
 DEF SPIKE SpikeDrive {
-  hidden position_0_0 2.4352611687100527
-  hidden position_0_1 10.422459303067807
-  hidden rotation_2 0 0.9999999999999999 0 2.4352611687100527
-  hidden rotation_3 0 -1 0 2.1439113112913657
-  translation -0.17993475390515148 0.09994544526087977 -5.117999675582213e-05
-  rotation 2.3335601068704516e-05 -2.7811124965523035e-05 0.9999999993409954 1.3962337081080631
+  translation -0.36 0.10 0.002
 }

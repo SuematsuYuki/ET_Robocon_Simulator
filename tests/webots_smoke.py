@@ -5,6 +5,7 @@ import itertools
 import math
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,28 @@ import tempfile
 def require(condition, message):
     if not condition:
         raise AssertionError(message)
+
+
+def verify_viewpoint(world):
+    viewpoint = re.search(r"^Viewpoint\s*\{([^}]*)\}", world.read_text(), re.MULTILINE)
+    require(viewpoint is not None, "missing practice course viewpoint")
+    fields = {}
+    for key in ("position", "orientation"):
+        field = re.search(rf"^\s*{key}[ \t]+([^\n]+)", viewpoint[1], re.MULTILINE)
+        require(field is not None, f"missing viewpoint {key}")
+        fields[key] = tuple(map(float, field[1].split()))
+
+    # Rotate Webots' local +X viewing direction using the saved axis-angle rotation.
+    x, y, z, angle = fields["orientation"]
+    norm = math.hypot(x, y, z)
+    x, y, z = x / norm, y / norm, z / norm
+    cosine, sine = math.cos(angle), math.sin(angle)
+    direction = (cosine + x * x * (1 - cosine), z * sine + x * y * (1 - cosine),
+                 -y * sine + x * z * (1 - cosine))
+    # The practice mat is centered at the world origin.
+    camera = fields["position"]
+    alignment = -sum(a * b for a, b in zip(direction, camera)) / math.hypot(*camera)
+    require(alignment > math.cos(math.radians(10)), "the initial camera points away from the practice mat")
 
 
 def run(webots, world, log):
@@ -73,6 +96,7 @@ def verify_log(log):
 
 if __name__ == "__main__":
     webots, world = sys.argv[1:]
+    verify_viewpoint(Path(world))
     with tempfile.TemporaryDirectory(prefix="et-webots-") as directory:
         log = Path(directory) / "drive.csv"
         first = run(webots, world, log)

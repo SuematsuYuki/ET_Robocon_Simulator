@@ -10,10 +10,12 @@ ETロボコン2027向けに、実機が手元にない状態で競技用 C++ ソ
 
 ```bash
 cd ~/ET_Robocon_Simulator
-webots --mode=realtime worlds/validation.wbt
+bash ./run-simulator.sh
 ```
 
 Webots が開くと、ロボットは自動で直進、後退、左旋回を行い、約7秒で停止します。
+
+このコマンドは `validation.wbt` の一時コピーを開きます。Webots で保存するとその時点のカメラと車体の姿勢が一時コピーに記録され、次回起動時は `validation.wbt` の設定から始まります。コースそのものを編集するときは `worlds/validation.wbt` を直接開いてください。
 
 ### 初回ビルド・再ビルド
 

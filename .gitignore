@@ -3,4 +3,5 @@
 /.vscode/
 /controllers/basic_drive/basic_drive
 /worlds/.*.wbproj
+/worlds/run-validation.*.wbt
 __pycache__/
