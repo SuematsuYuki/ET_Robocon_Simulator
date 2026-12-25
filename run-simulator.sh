@@ -5,12 +5,15 @@ project_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 world_name=basic_2026
 start_side=
 line_trace=0
+sensor_profile=ideal
 while (($#)); do
   case "$1" in
     --left) start_side=L ;;
     --right) start_side=R ;;
     --practice) world_name=validation ;;
     --line-trace) line_trace=1 ;;
+    --sensor-profile=spec) sensor_profile=spec ;;
+    --sensor-profile=ideal) sensor_profile=ideal ;;
     *) break ;;
   esac
   shift
@@ -24,10 +27,13 @@ run_world=$(mktemp "$project_dir/worlds/run-validation.XXXXXX.wbt")
 run_settings="${run_world%/*}/.${run_world##*/}"
 trap 'rm -f -- "$run_world" "${run_settings%.wbt}.wbproj"' EXIT
 
+world_edits=()
 if [[ -n $start_side ]]; then
-  sed -E "s/^([[:blank:]]*startSide[[:blank:]]+)\"[LR]\"$/\1\"$start_side\"/" \
-    "$project_dir/worlds/$world_name.wbt" > "$run_world"
-else
-  cp -- "$project_dir/worlds/$world_name.wbt" "$run_world"
+  world_edits+=(-e "s/^([[:blank:]]*startSide[[:blank:]]+)\"[LR]\"$/\1\"$start_side\"/")
 fi
+if [[ $sensor_profile == spec ]]; then
+  world_edits+=(-e 's/^([[:blank:]]*basicTimeStep[[:blank:]]+)[0-9.]+$/\12/'
+    -e 's/SpikeDrive \{/SpikeDrive { sensorSpecifications TRUE/')
+fi
+sed -E -e '' "${world_edits[@]}" "$project_dir/worlds/$world_name.wbt" > "$run_world"
 ET_SIM_LINE_TRACE="$line_trace" QT_SCALE_FACTOR=1.5 "${ET_SIM_WEBOTS:-webots}" --mode=realtime "$@" "$run_world"

@@ -5,6 +5,7 @@ PROTO SpikeDrive [
   field SFVec3f translation 0 0 0.002
   field SFRotation rotation 0 0 1 0
   field SFString controller "basic_drive"
+  field SFBool sensorSpecifications FALSE
   field SFVec3f chassisSize 0.132 0.112 0.033
   field SFFloat chassisClearance 0.030
   field SFFloat chassisMass 0.570
@@ -19,6 +20,8 @@ PROTO SpikeDrive [
   field SFVec2f motorAcceleration 40 40
   field SFVec3f hubPosition -0.017 0 0.103
   field SFVec3f colorSensorPosition 0.082 0 0.024
+  field SFFloat referenceColorHeight 0.016
+  field SFFloat referenceSonarAperture 1.2217304764
   field SFVec3f distanceSensorPosition -0.031 0 0.164
   field SFVec3f forceSensorPosition -0.022 -0.068 0.084
   field SFVec3f armPivot 0.059 0 0.046
@@ -40,6 +43,8 @@ PROTO SpikeDrive [
     const torque = fields.motorMaxTorque.value;
     const speed = fields.motorMaxVelocity.value;
     const acceleration = fields.motorAcceleration.value;
+    const sensorSpecifications = fields.sensorSpecifications.value;
+    const colorPosition = fields.colorSensorPosition.value;
     const wheels = [
       { name: 'left', y: halfTrack, torque: torque.x, speed: speed.x, acceleration: acceleration.x },
       { name: 'right', y: -halfTrack, torque: torque.y, speed: speed.y, acceleration: acceleration.y }
@@ -52,7 +57,7 @@ PROTO SpikeDrive [
     controller IS controller
     supervisor TRUE
     synchronization TRUE
-    customData "%<= radius >% %<= fields.trackWidth.value >%"
+    customData "%<= radius >% %<= fields.trackWidth.value >% %<= sensorSpecifications ? 1 : 0 >%"
     contactMaterial IS chassisMaterial
     children [
       Pose {
@@ -72,14 +77,14 @@ PROTO SpikeDrive [
           Accelerometer { name "hub accelerometer" }
           Shape {
             appearance DEF SPIKE_YELLOW PBRAppearance { baseColor 0.94 0.66 0.08 roughness 0.60 metalness 0 }
-            geometry DEF HUB_BOX Box { size 0.029 0.072 0.096 }
+            geometry DEF HUB_BOX Box { size %<= sensorSpecifications ? '0.032 0.056 0.088' : '0.029 0.072 0.096' >% }
           }
           Pose {
             translation 0.016 0 0
             children [
               Shape {
                 appearance DEF SPIKE_WHITE PBRAppearance { baseColor 0.92 0.93 0.91 roughness 0.58 metalness 0 }
-                geometry Box { size 0.006 0.072 0.095 }
+                geometry Box { size %<= sensorSpecifications ? '0.006 0.056 0.087' : '0.006 0.072 0.095' >% }
               }
             ]
           }
@@ -126,7 +131,7 @@ PROTO SpikeDrive [
         translation IS distanceSensorPosition
         name "front distance"
         type "sonar"
-        aperture 0.35
+        aperture %<= sensorSpecifications ? fields.referenceSonarAperture.value : 0.35 >%
         numberOfRays 5
         lookupTable [ 0 0 0, 2 2 0 ]
         children [
@@ -148,7 +153,11 @@ PROTO SpikeDrive [
         ]
       }
       Camera {
-        translation IS colorSensorPosition
+        %< if (sensorSpecifications) { >%
+          translation %<= colorPosition.x >% %<= colorPosition.y >% %<= fields.referenceColorHeight.value >%
+        %< } else { >%
+          translation IS colorSensorPosition
+        %< } >%
         rotation 0 1 0 1.5707963267948966
         name "ground color"
         width 8

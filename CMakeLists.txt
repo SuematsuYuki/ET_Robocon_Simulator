@@ -66,6 +66,11 @@ if(BUILD_TESTING)
     target_link_libraries(drive_test PRIVATE drive_core)
     target_compile_options(drive_test PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME drive_unit COMMAND drive_test)
+    add_executable(sensor_model_test tests/sensor_model_test.cpp)
+    target_compile_features(sensor_model_test PRIVATE cxx_std_17)
+    target_include_directories(sensor_model_test PRIVATE compatibility/spike_rt)
+    target_compile_options(sensor_model_test PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME sensor_model_unit COMMAND sensor_model_test)
 
     if(ET_TEST_WEBOTS)
         if(NOT ET_BUILD_WEBOTS)
@@ -82,7 +87,11 @@ if(BUILD_TESTING)
         add_test(NAME webots_line_trace COMMAND "${Python3_EXECUTABLE}"
             "${PROJECT_SOURCE_DIR}/tests/webots_line_trace.py" "${PROJECT_SOURCE_DIR}/run-simulator.sh"
             "${webots_for_test}")
+        add_test(NAME webots_sensor_specifications COMMAND "${Python3_EXECUTABLE}"
+            "${PROJECT_SOURCE_DIR}/tests/webots_line_trace.py" "${PROJECT_SOURCE_DIR}/run-simulator.sh"
+            "${webots_for_test}" --spec)
         set_tests_properties(webots_basic_drive webots_course_2026 PROPERTIES TIMEOUT 120 RUN_SERIAL ON)
         set_tests_properties(webots_line_trace PROPERTIES TIMEOUT 200 RUN_SERIAL ON)
+        set_tests_properties(webots_sensor_specifications PROPERTIES TIMEOUT 200 RUN_SERIAL ON)
     endif()
 endif()

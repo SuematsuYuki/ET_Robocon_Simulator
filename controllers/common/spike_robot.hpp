@@ -31,6 +31,7 @@ struct SpikeReadings {
     std::array<double, 3> gyro;
     std::array<double, 3> acceleration;
     double force;
+    bool touched;
     double armAngle;
 };
 

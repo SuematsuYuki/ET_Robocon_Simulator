@@ -57,6 +57,7 @@ SpikeReadings SpikeRobot::read() const {
         {gyro[0] * radPerDegree, gyro[1] * radPerDegree, gyro[2] * radPerDegree},
         {acceleration[0] / 1000.0, acceleration[1] / 1000.0, acceleration[2] / 1000.0},
         pup_force_sensor_force(force_),
+        pup_force_sensor_touched(force_),
         pup_motor_get_count(arm_) * radPerDegree,
     };
 }

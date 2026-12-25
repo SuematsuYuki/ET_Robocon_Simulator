@@ -9,6 +9,7 @@
 #include <webots/Node.hpp>
 #include <webots/Supervisor.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
@@ -23,7 +24,12 @@
 
 namespace {
 
-etsim::Geometry readGeometry(const webots::Robot& robot) {
+struct RobotConfig {
+    etsim::Geometry geometry;
+    bool sensorSpecifications = false;
+};
+
+RobotConfig readRobotConfig(const webots::Robot& robot) {
     std::istringstream config(robot.getCustomData());
     config.imbue(std::locale::classic());
     etsim::Geometry geometry{};
@@ -31,12 +37,14 @@ etsim::Geometry readGeometry(const webots::Robot& robot) {
         || !std::isfinite(geometry.track) || geometry.radius <= 0.0 || geometry.track <= 0.0) {
         throw std::runtime_error("invalid wheel radius or track width in Robot.customData");
     }
-    return geometry;
+    int specifications = 0;
+    config >> specifications;
+    return {geometry, specifications == 1};
 }
 
 void writeSample(std::ostream& csv, const webots::Node& robot, double time,
                  const etsim::DriveCommand& applied, const etsim::Pose& odom,
-                 const etsim::SpikeReadings& sample) {
+                 const etsim::SpikeReadings& sample, const etsim::RawSensorReadings& raw) {
     const auto* position = robot.getPosition();
     const auto* orientation = robot.getOrientation();
     const double yaw = std::atan2(orientation[3], orientation[0]);
@@ -51,7 +59,12 @@ void writeSample(std::ostream& csv, const webots::Node& robot, double time,
         << sample.distance << ',' << sample.gyro[0] << ',' << sample.gyro[1] << ',' << sample.gyro[2] << ','
         << sample.force << ',' << sample.armAngle << ','
         << sample.reflection << ',' << applied.lineError << ',' << applied.steering << ','
-        << sample.acceleration[0] << ',' << sample.acceleration[1] << ',' << sample.acceleration[2] << '\n';
+        << sample.acceleration[0] << ',' << sample.acceleration[1] << ',' << sample.acceleration[2] << ','
+        << sample.touched << ',' << raw.peripheralTime << ',' << raw.imuTime << ','
+        << raw.rgb[0] << ',' << raw.rgb[1] << ',' << raw.rgb[2] << ',' << raw.distance << ',' << raw.force << ','
+        << raw.gyro[0] << ',' << raw.gyro[1] << ',' << raw.gyro[2] << ','
+        << raw.acceleration[0] << ',' << raw.acceleration[1] << ',' << raw.acceleration[2] << ','
+        << raw.leftEncoder << ',' << raw.rightEncoder << '\n';
 }
 
 void writeTraceConsole(double time, const etsim::DriveCommand& applied, double brightness,
@@ -67,10 +80,13 @@ void writeTraceConsole(double time, const etsim::DriveCommand& applied, double b
 
 int run(webots::Supervisor& robot, bool quit, bool trace) {
     const int period = static_cast<int>(robot.getBasicTimeStep());
-    const double dt = period / 1000.0;
-    etsim::WebotsSpikeRuntime runtime(robot, period, trace);
-    const auto periodUs = static_cast<RELTIM>(period) * 1000;
-    const auto geometry = readGeometry(robot);
+    const auto config = readRobotConfig(robot);
+    const bool specifications = config.sensorSpecifications;
+    const auto geometry = config.geometry;
+    const int controlMs = specifications ? etsim::sensorParameters.controlPeriodMs : period;
+    const double dt = controlMs / 1000.0;
+    etsim::WebotsSpikeRuntime runtime(robot, period, trace, specifications);
+    const auto periodUs = static_cast<RELTIM>(controlMs) * 1000;
     auto* const self = robot.getSelf();
     if (!self) {
         throw std::runtime_error("basic_drive requires a Supervisor robot");
@@ -94,9 +110,14 @@ int run(webots::Supervisor& robot, bool quit, bool trace) {
         << "left_encoder_rad,right_encoder_rad,left_speed_rad_s,right_speed_rad_s,"
         << "left_command_rad_s,right_command_rad_s,ground_r,ground_g,ground_b,ground_brightness_pct,"
         << "front_distance_m,hub_gyro_x_rad_s,hub_gyro_y_rad_s,hub_gyro_z_rad_s,side_force_n,arm_encoder_rad,"
-        << "line_brightness_pct,line_error,line_steering_rad_s,hub_accel_x_m_s2,hub_accel_y_m_s2,hub_accel_z_m_s2\n";
+        << "line_brightness_pct,line_error,line_steering_rad_s,hub_accel_x_m_s2,hub_accel_y_m_s2,hub_accel_z_m_s2,"
+        << "side_touched,peripheral_sample_time_s,imu_sample_time_s,raw_ground_r,raw_ground_g,raw_ground_b,"
+        << "raw_front_distance_m,raw_side_force_n,raw_hub_gyro_x_rad_s,raw_hub_gyro_y_rad_s,raw_hub_gyro_z_rad_s,"
+        << "raw_hub_accel_x_m_s2,raw_hub_accel_y_m_s2,raw_hub_accel_z_m_s2,"
+        << "raw_left_encoder_rad,raw_right_encoder_rad\n";
 
-    if (dly_tsk(periodUs) != E_OK) {
+    const int warmupMs = specifications ? std::max(controlMs, etsim::sensorParameters.peripheralPeriodMs) : period;
+    if (dly_tsk(static_cast<RELTIM>(warmupMs) * 1000) != E_OK) {
         return EXIT_SUCCESS;
     }
     etsim::SpikeRobot io;
@@ -112,7 +133,7 @@ int run(webots::Supervisor& robot, bool quit, bool trace) {
             throw std::runtime_error("SPIKE-RT get_tim failed");
         }
         const double time = clockUs / 1000000.0;
-        writeSample(csv, *self, time, applied, odometry.pose(), sample);
+        writeSample(csv, *self, time, applied, odometry.pose(), sample, runtime.rawReadings());
         if (trace && (time >= nextConsoleTime || lastLoggedPhase != applied.phase || applied.complete)) {
             writeTraceConsole(time, applied, sample.reflection, sample.speeds, geometry.radius);
             lastLoggedPhase = applied.phase;

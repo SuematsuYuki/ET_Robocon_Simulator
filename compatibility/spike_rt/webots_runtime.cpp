@@ -21,6 +21,7 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <random>
 #include <stdexcept>
 #include <string>
 
@@ -84,25 +85,26 @@ public:
 }  // namespace
 
 struct WebotsSpikeState {
-    WebotsSpikeState(webots::Robot& robot, int periodMs, bool averageColor)
-        : robot(robot), periodMs(periodMs), averageColor(averageColor),
-          motors{VirtualMotor(robot, "left", periodMs, ports.leftForward),
-                 VirtualMotor(robot, "right", periodMs, ports.rightForward),
-                 VirtualMotor(robot, "arm", periodMs, PUP_DIRECTION_CLOCKWISE)},
+    WebotsSpikeState(webots::Robot& robot, int periodMs, bool averageColor, bool specifications)
+        : robot(robot), periodMs(periodMs), averageColor(averageColor), specifications(specifications),
+          peripheralPeriodMs(specifications ? sensorParameters.peripheralPeriodMs : periodMs),
+          motors{VirtualMotor(robot, "left", peripheralPeriodMs, ports.leftForward),
+                 VirtualMotor(robot, "right", peripheralPeriodMs, ports.rightForward),
+                 VirtualMotor(robot, "arm", peripheralPeriodMs, PUP_DIRECTION_CLOCKWISE)},
           color(robot.getCamera("ground color")), distance(robot.getDistanceSensor("front distance")),
           force(robot.getTouchSensor("side force")), gyro(robot.getGyro("hub gyro")),
           acceleration(robot.getAccelerometer("hub accelerometer")) {
         if (!color || !distance || !force || !gyro || !acceleration) {
             throw std::runtime_error("missing Re-HackS Webots sensors");
         }
-        color->enable(periodMs);
-        distance->enable(periodMs);
-        force->enable(periodMs);
+        color->enable(peripheralPeriodMs);
+        distance->enable(peripheralPeriodMs);
+        force->enable(peripheralPeriodMs);
         gyro->enable(periodMs);
         acceleration->enable(periodMs);
     }
 
-    pup_color_rgb_t rgb() const {
+    std::array<double, 3> readRgb() const {
         const auto* image = color->getImage();
         if (!image) {
             return {};
@@ -121,15 +123,56 @@ struct WebotsSpikeState {
                 channels[2] += webots::Camera::imageGetBlue(image, width, x, y);
             }
         }
-        const double scale = 1023.0 / (255.0 * rows * columns);
-        return {static_cast<uint16_t>(std::lround(channels[0] * scale)),
-                static_cast<uint16_t>(std::lround(channels[1] * scale)),
-                static_cast<uint16_t>(std::lround(channels[2] * scale))};
+        for (auto& value : channels) value /= rows * columns;
+        return channels;
+    }
+
+    double noise(double stdDev) {
+        return stdDev == 0.0 ? 0.0 : normal(random) * stdDev;
+    }
+
+    void acquire() {
+        const auto& settings = sensorParameters;
+        const double time = robot.getTime();
+        raw.imuTime = time;
+        for (std::size_t i = 0; i < 3; ++i) {
+            raw.gyro[i] = gyro->getValues()[i];
+            raw.acceleration[i] = acceleration->getValues()[i];
+            const double degrees = raw.gyro[i] / radPerDegree;
+            const double milliAcceleration = raw.acceleration[i] * 1000.0;
+            gyroDps[i] = specifications
+                ? quantizeSensor(degrees + settings.gyroBiasDps[i] + noise(settings.gyroNoiseDps),
+                                 settings.gyroStepDps, settings.gyroLimitDps)
+                : degrees;
+            accelMmS2[i] = specifications
+                ? quantizeSensor(milliAcceleration + settings.accelBiasMmS2[i] + noise(settings.accelNoiseMmS2),
+                                 settings.accelStepMmS2, settings.accelLimitMmS2)
+                : milliAcceleration;
+        }
+
+        ++steps;
+        if (steps % (peripheralPeriodMs / periodMs) != 0) return;
+        // API の再読込ではサンプルやノイズを更新しない。次のデバイス周期まで保持する。
+        raw.peripheralTime = time;
+        for (auto& motor : motors) motor.sample(peripheralPeriodMs / 1000.0);
+        raw.leftEncoder = motors[0].angle;
+        raw.rightEncoder = motors[1].angle;
+        raw.rgb = readRgb();
+        raw.distance = distance->getValue();
+        raw.force = force->getValue();
+
+        const auto code = [](double value) { return static_cast<uint16_t>(std::lround(value * 1023.0 / 255.0)); };
+        sampledRgb = {code(raw.rgb[0]), code(raw.rgb[1]), code(raw.rgb[2])};
+        distanceMm = specifications ? nominalDistanceMm(raw.distance, noise(settings.distanceNoiseM))
+                                    : std::lround(raw.distance * 1000.0);
+        forceN = specifications ? nominalForceN(raw.force + noise(settings.forceNoiseN)) : raw.force;
     }
 
     webots::Robot& robot;
     const int periodMs;
     const bool averageColor;
+    const bool specifications;
+    const int peripheralPeriodMs;
     const SpikePorts ports;
     std::array<VirtualMotor, 3> motors;
     webots::Camera* color;
@@ -141,6 +184,15 @@ struct WebotsSpikeState {
     pup_device_t distanceHandle;
     pup_device_t forceHandle;
     bool imuReady = false;
+    uint64_t steps = 0;
+    RawSensorReadings raw;
+    pup_color_rgb_t sampledRgb{};
+    std::array<double, 3> gyroDps{};
+    std::array<double, 3> accelMmS2{};
+    int32_t distanceMm = 0;
+    double forceN = 0.0;
+    std::mt19937 random{sensorParameters.seed};
+    std::normal_distribution<double> normal;
 };
 
 namespace {
@@ -175,11 +227,15 @@ pbio_error_t commandMotor(pup_motor_t* handle, Action action) {
 
 }  // namespace
 
-WebotsSpikeRuntime::WebotsSpikeRuntime(webots::Robot& robot, int periodMs, bool averageColor) {
+WebotsSpikeRuntime::WebotsSpikeRuntime(webots::Robot& robot, int periodMs, bool averageColor, bool specifications) {
     if (active || periodMs <= 0) {
         throw std::runtime_error("invalid Webots SPIKE-RT runtime configuration");
     }
-    state_ = std::make_unique<WebotsSpikeState>(robot, periodMs, averageColor);
+    if (specifications && (sensorParameters.peripheralPeriodMs % periodMs != 0
+                          || sensorParameters.controlPeriodMs % periodMs != 0)) {
+        throw std::runtime_error("sensor and control periods must be multiples of the physics step");
+    }
+    state_ = std::make_unique<WebotsSpikeState>(robot, periodMs, averageColor, specifications);
     active = state_.get();
 }
 
@@ -189,6 +245,10 @@ WebotsSpikeRuntime::~WebotsSpikeRuntime() {
 
 double WebotsSpikeRuntime::maxWheelSpeed() const {
     return std::min(state_->motors[0].motor->getMaxVelocity(), state_->motors[1].motor->getMaxVelocity());
+}
+
+const RawSensorReadings& WebotsSpikeRuntime::rawReadings() const {
+    return state_->raw;
 }
 
 }  // namespace etsim
@@ -268,7 +328,7 @@ pup_device_t* pup_color_sensor_get_device(pbio_port_id_t port) {
 }
 
 pup_color_rgb_t pup_color_sensor_rgb(pup_device_t* device) {
-    return active && device == &active->colorHandle ? active->rgb() : pup_color_rgb_t{};
+    return active && device == &active->colorHandle ? active->sampledRgb : pup_color_rgb_t{};
 }
 
 int32_t pup_color_sensor_reflection(pup_device_t* device) {
@@ -282,7 +342,7 @@ pup_device_t* pup_ultrasonic_sensor_get_device(pbio_port_id_t port) {
 }
 
 int32_t pup_ultrasonic_sensor_distance(pup_device_t* device) {
-    return active && device == &active->distanceHandle ? std::lround(active->distance->getValue() * 1000.0)
+    return active && device == &active->distanceHandle ? active->distanceMm
                                                        : -PBIO_ERROR_NO_DEV;
 }
 
@@ -291,7 +351,11 @@ pup_device_t* pup_force_sensor_get_device(pbio_port_id_t port) {
 }
 
 float pup_force_sensor_force(pup_device_t* device) {
-    return active && device == &active->forceHandle ? static_cast<float>(active->force->getValue()) : 0.0f;
+    return active && device == &active->forceHandle ? static_cast<float>(active->forceN) : 0.0f;
+}
+
+bool pup_force_sensor_touched(pup_device_t* device) {
+    return active && device == &active->forceHandle && active->raw.force >= etsim::sensorParameters.touchThresholdN;
 }
 
 pbio_error_t hub_imu_init(void) {
@@ -301,13 +365,11 @@ pbio_error_t hub_imu_init(void) {
 }
 
 void hub_imu_get_angular_velocity(float values[3]) {
-    const auto* measured = active && active->imuReady ? active->gyro->getValues() : nullptr;
-    for (int i = 0; i < 3; ++i) values[i] = measured ? static_cast<float>(measured[i] / radPerDegree) : 0.0f;
+    for (int i = 0; i < 3; ++i) values[i] = active && active->imuReady ? static_cast<float>(active->gyroDps[i]) : 0.0f;
 }
 
 void hub_imu_get_acceleration(float values[3]) {
-    const auto* measured = active && active->imuReady ? active->acceleration->getValues() : nullptr;
-    for (int i = 0; i < 3; ++i) values[i] = measured ? static_cast<float>(measured[i] * 1000.0) : 0.0f;
+    for (int i = 0; i < 3; ++i) values[i] = active && active->imuReady ? static_cast<float>(active->accelMmS2[i]) : 0.0f;
 }
 
 ER get_tim(SYSTIM* time) noexcept {
@@ -324,7 +386,7 @@ ER dly_tsk(RELTIM delay) noexcept {
     const auto steps = std::max<uint64_t>(1, (static_cast<uint64_t>(delay) + tickUs - 1) / tickUs);
     for (uint64_t i = 0; i < steps; ++i) {
         if (active->robot.step(active->periodMs) == -1) return E_RLWAI;
-        for (auto& motor : active->motors) motor.sample(active->periodMs / 1000.0);
+        active->acquire();
     }
     return E_OK;
 }
