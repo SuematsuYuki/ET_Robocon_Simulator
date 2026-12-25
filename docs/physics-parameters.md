@@ -36,4 +36,16 @@
 | `COURSE` / `TEST_STEP` | 2.60 × 1.80 m / 0.008 m | 路面寸法と段差の高さ。黒線幅は 0.025 m |
 | `WebotsWheel::setVelocity` | 0.06 N·m·s | 停止中のジョイント減衰。停止時には同時に速度指令を 0 にする |
 
+## 2026年L/Rコース
+
+`worlds/basic_2026.wbt` の路面には、公開発表資料の添付図と同じ画像を使用する。画像を Webots のテクスチャ用に 2048 × 1024 ピクセルへ再サンプリングし、路面上の比率は元画像（1052 × 712 ピクセル）の比率に合わせる。黒線、色マーカー、円、QRコードは撮像できる平面上の印刷で、衝突面は単一の平らなマットとして扱う。 [ETロボコン2026 開催発表会資料](https://docs.etrobo.jp/rules/2026/20260213_presentation_tec.pdf#page=10)
+
+| 2026年の販売コース | 横幅 | 奥行き |
+| --- | --- | --- |
+| レプリカ全体 | 約 6,630 mm | 約 4,860 mm |
+| レプリカ片側 | 約 3,365 mm | 約 4,260 mm |
+| サンプルコース | 約 1,440 mm | 約 1,440 mm |
+
+全体と片側のレプリカ寸法にはのりしろを含む。`BasicCourse2026.size` は全体レプリカの寸法を採用し、衝突面を **6.630 × 4.860 m** に設定する。公開コース図は元の縦横比を保ち、マット中央に収める。現在の設定で画像領域は約 **6.630 × 4.487 m**。印刷範囲と余白の配分はシミュレーターでの仮定で、区間の厳密な寸法には本番配布データが必要になる。L/Rの切り替えは全体レプリカ上のスタート位置を選ぶ。 [2026年開催発表会の販売コース寸法](https://docs.etrobo.jp/information/2026/et2026_presentation_announcement.pdf#page=9) · [2026年競技規約 §5.2](https://docs.etrobo.jp/rules/2026/ETRC2026_rules_basic_applied_1.0.2.pdf#page=14)
+
 [Webots Physics](https://raw.githubusercontent.com/cyberbotics/webots/master/docs/reference/physics.md) · [ContactProperties](https://raw.githubusercontent.com/cyberbotics/webots/master/docs/reference/contactproperties.md) · [Brake](https://raw.githubusercontent.com/cyberbotics/webots/master/docs/reference/brake.md)

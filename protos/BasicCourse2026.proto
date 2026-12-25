@@ -1,0 +1,72 @@
+#VRML_SIM R2027a utf8
+# template language: javascript
+
+PROTO BasicCourse2026 [
+  field SFVec2f size 6.630 4.860
+  field SFString{"L", "R"} startSide "L"
+  field MFNode vehicles []
+] {
+  %<
+    const imageWidth = 1052;
+    const imageHeight = 712;
+    const mat = fields.size.value;
+    const pixelSize = Math.min(mat.x / imageWidth, mat.y / imageHeight);
+    const halfWidth = imageWidth * pixelSize / 2;
+    const halfHeight = imageHeight * pixelSize / 2;
+    const startPixelX = fields.startSide.value === 'L' ? 485.5 : 563.5;
+    const startX = (startPixelX - imageWidth / 2) * pixelSize;
+    const startY = (imageHeight / 2 - 29) * pixelSize;
+  >%
+  Group {
+    children [
+      Solid {
+        name "ET Robocon 2026 reference mat"
+        contactMaterial "course"
+        children [
+          Pose {
+            translation 0 0 -0.026
+            children [
+              Shape {
+                appearance PBRAppearance { baseColor 0.89 0.89 0.87 roughness 1 metalness 0 }
+                geometry DEF MAT_BOX Box { size %<= mat.x >% %<= mat.y >% 0.05 }
+              }
+            ]
+          }
+          Shape {
+            appearance PBRAppearance {
+              baseColorMap ImageTexture {
+                url [ "../textures/et-robocon-2026-course.png" ]
+                repeatS FALSE
+                repeatT FALSE
+              }
+              roughness 1
+              metalness 0
+            }
+            geometry IndexedFaceSet {
+              coord Coordinate {
+                point [
+                  %<= -halfWidth >% %<= -halfHeight >% 0
+                  %<= halfWidth >% %<= -halfHeight >% 0
+                  %<= halfWidth >% %<= halfHeight >% 0
+                  %<= -halfWidth >% %<= halfHeight >% 0
+                ]
+              }
+              coordIndex [ 0 1 2 3 -1 ]
+              texCoord TextureCoordinate { point [ 0 0, 1 0, 1 1, 0 1 ] }
+              texCoordIndex [ 0 1 2 3 -1 ]
+            }
+          }
+        ]
+        boundingObject Pose {
+          translation 0 0 -0.025
+          children [ USE MAT_BOX ]
+        }
+      }
+      Pose {
+        translation %<= startX >% %<= startY >% 0
+        rotation 0 0 1 -1.5707963267948966
+        children IS vehicles
+      }
+    ]
+  }
+}

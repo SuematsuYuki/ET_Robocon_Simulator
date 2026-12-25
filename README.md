@@ -4,7 +4,7 @@ ETロボコン2027向けに、実機が手元にない状態で競技用 C++ ソ
 
 走行体は、ETロボコンの公開写真を基にした **Re-HackS の試作モデル**です。SPIKE Prime Hub、直径56 mmの左右駆動輪、1モーターのフォークアーム、前方下部のカラーセンサー、前方上部の距離センサー、Hub内のジャイロ、側面フォースセンサーを配置しています。車輪径と部品構成は公開資料に基づき、取付寸法・質量・重心などは仮値です。 [ETロボコン2026 開催発表会資料](https://docs.etrobo.jp/rules/2026/20260213_presentation_tec.pdf#page=6)
 
-仮コースでは、エンコーダーを使って **0.40 m 直進 → 停止 → 0.22 m 後退 → 停止 → 左に 90° 旋回 → 停止**を実行します。CSV で Webots の真値とオドメトリを比較し、センサー出力とアーム角度を確認できます。
+既定のワールドには、提示された2026年ベーシック・アプライド共通のL/Rコース図を使っています。スタート直線で、エンコーダーによる **0.40 m 直進 → 停止 → 0.22 m 後退 → 停止 → 左に 90° 旋回 → 停止**のデモを実行します。CSV で Webots の真値とオドメトリを比較し、センサー出力とアーム角度を確認できます。 [ETロボコン2026 開催発表会のコース全体図](https://docs.etrobo.jp/rules/2026/20260213_presentation_tec.pdf#page=10)
 
 ## WSL2 で起動する
 
@@ -15,11 +15,11 @@ cd ~/ET_Robocon_Simulator
 bash ./run-simulator.sh
 ```
 
-Webots が開くと、ロボットは自動で直進、後退、左旋回を行い、約7秒で停止します。
+Webots が開くと、ロボットはL側のスタート付近から自動で直進、後退、左旋回を行い、約7秒で停止します。R側へ切り替えるには `bash ./run-simulator.sh --right`、従来の障害物と段差のある検証用コースを開くには `bash ./run-simulator.sh --practice` を実行します。
 
 起動スクリプトは Qt の `QT_SCALE_FACTOR=1.5` を設定し、メニュー、ツールバー、文字を含む Webots 全体を150%で表示します。この WSL ユーザーの `webots` コマンドとアプリメニューにも同じ設定を入れています。既に開いているウィンドウを閉じ、新しく起動すると反映されます。 [Qt High DPI](https://doc.qt.io/qt-6/highdpi.html)
 
-このコマンドは `validation.wbt` の一時コピーを開きます。Webots で保存するとその時点のカメラと車体の姿勢が一時コピーに記録され、次回起動時は `validation.wbt` の設定から始まります。コースそのものを編集するときは `worlds/validation.wbt` を直接開いてください。
+このコマンドはワールドの一時コピーを開きます。Webots で保存するとその時点のカメラと車体の姿勢が一時コピーに記録され、次回起動時は元の設定から始まります。競技参考コースの設定を編集するときは `worlds/basic_2026.wbt` を直接開いてください。
 
 ### 初回ビルド・再ビルド
 
@@ -35,12 +35,12 @@ Ubuntu 24.04.4、Webots Linux 版 R2027a、GCC 13.3、CMake 3.28.3、WSLg で確
 GUI の表示が不要な場合は WSLg のセッションで次のコマンドを実行します。走行完了時に Webots は自動で終了します。
 
 ```bash
-ET_SIM_QUIT=1 webots --batch --mode=fast --no-rendering --minimize --stdout --stderr worlds/validation.wbt
+ET_SIM_QUIT=1 bash ./run-simulator.sh --batch --mode=fast --no-rendering --minimize --stdout --stderr
 ```
 
 実行結果は `logs/basic_drive.csv` に保存され、再実行すると上書きされます。別に保存する場合は絶対パスを `ET_SIM_LOG` に指定します。表計算ソフトでは `true_x_m` と `true_y_m`、または `odom_x_m` と `odom_y_m` を XY 散布図にすると走行軌跡を確認できます。重ね合わせの座標変換は[実機測定・補正手順](docs/calibration.md)を参照してください。
 
-車体のデフォルト値は `protos/SpikeDrive.proto`、路面と乱数シードは `worlds/validation.wbt`、基本走行の目標値は `controllers/common/drive.cpp` にあります。[物理パラメーター一覧](docs/physics-parameters.md)
+車体は `protos/SpikeDrive.proto`、コース寸法は `protos/BasicCourse2026.proto`、摩擦と乱数シードは `worlds/basic_2026.wbt`、基本走行の目標値は `controllers/common/drive.cpp` にあります。マット全体は2026年レプリカの公表寸法 **6.630 × 4.860 m**（のりしろを含む）です。公開コース図は縦横比を保ってマットの中央に配置しています。 [物理パラメーター一覧](docs/physics-parameters.md)
 
 `ground_r`、`ground_g`、`ground_b` は下向きカメラの中央画素の8ビットRGBです。`ground_brightness_pct` は同じ画素の輝度の近似値です。CSV には前方距離、Hub軸での角速度、側面フォース、アームエンコーダー角も出力します。基本走行中はアームを初期位置に保ちます。アームを動かす場合は Webots の `arm motor` に位置指令を渡します。
 

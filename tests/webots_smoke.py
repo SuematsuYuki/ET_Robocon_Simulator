@@ -52,7 +52,7 @@ def run(webots, world, log):
     return log.read_bytes()
 
 
-def verify_log(log):
+def verify_log(log, competition):
     with log.open(newline="", encoding="ascii") as stream:
         rows = [{key: value if key == "phase" else float(value) for key, value in row.items()}
                 for row in csv.DictReader(stream)]
@@ -64,7 +64,6 @@ def verify_log(log):
                 if isinstance(value, float)), "non-finite sample")
     require(all(0 <= row["ground_brightness_pct"] <= 100 and 0 <= row["front_distance_m"] <= 2
                 for row in rows), "invalid color or distance measurements")
-    require(phases["settle"][-1]["ground_brightness_pct"] > 40, "color sensor does not see the white mat")
     require(max(row["hub_gyro_z_rad_s"] for row in phases["turn"]) > 0.5, "gyro did not detect turning")
     require(all(abs(row["arm_encoder_rad"]) < 0.03 for row in rows), "arm did not hold its initial position")
     require(all(abs(b["time_s"] - a["time_s"] - 0.008) < 1e-8 for a, b in zip(rows, rows[1:])),
@@ -75,15 +74,32 @@ def verify_log(log):
     forward = phases["brake_forward"][-1]
     reverse = phases["brake_reverse"][-1]
     turned = phases["complete"][-1]
+    if competition:
+        require(settled["true_x_m"] < 0 and settled["true_y_m"] > 0,
+                "vehicle is not in the L start area")
+        require(settled["ground_brightness_pct"] < 30 and forward["ground_brightness_pct"] < 30
+                and turned["ground_brightness_pct"] > 55,
+                "color sensor did not see the black start line and white lane")
+    else:
+        require(settled["ground_brightness_pct"] > 40, "color sensor does not see the white mat")
     require(math.hypot(settled["true_x_m"] - rows[0]["true_x_m"],
                        settled["true_y_m"] - rows[0]["true_y_m"]) < 0.012,
             "robot drifted during settle")
-    forward_m = forward["true_x_m"] - settled["true_x_m"]
-    reverse_m = reverse["true_x_m"] - forward["true_x_m"]
+    heading = settled["true_yaw_rad"]
+    cos_heading = math.cos(heading)
+    sin_heading = math.sin(heading)
+
+    def projected_travel(start, end):
+        dx = end["true_x_m"] - start["true_x_m"]
+        dy = end["true_y_m"] - start["true_y_m"]
+        return dx * cos_heading + dy * sin_heading, -dx * sin_heading + dy * cos_heading
+
+    forward_m, forward_drift = projected_travel(settled, forward)
+    reverse_m, reverse_drift = projected_travel(forward, reverse)
     turn_rad = math.remainder(turned["true_yaw_rad"] - reverse["true_yaw_rad"], 2 * math.pi)
     require(abs(forward_m - 0.40) < 0.025, f"forward distance {forward_m:.4f} m")
     require(abs(reverse_m + 0.22) < 0.025, f"reverse distance {reverse_m:.4f} m")
-    require(abs(reverse["true_y_m"] - settled["true_y_m"]) < 0.025, "straight lateral drift")
+    require(max(abs(forward_drift), abs(reverse_drift)) < 0.025, "straight lateral drift")
     require(abs(turn_rad - math.pi / 2) < math.radians(13), f"turn {math.degrees(turn_rad):.2f} degrees")
     require(math.hypot(turned["true_x_m"] - reverse["true_x_m"],
                        turned["true_y_m"] - reverse["true_y_m"]) < 0.03,
@@ -100,12 +116,12 @@ def verify_log(log):
 
 
 if __name__ == "__main__":
-    webots, world = sys.argv[1:]
+    webots, world, *flags = sys.argv[1:]
     verify_viewpoint(Path(world))
     with tempfile.TemporaryDirectory(prefix="et-webots-") as directory:
         log = Path(directory) / "drive.csv"
         first = run(webots, world, log)
-        verify_log(log)
+        verify_log(log, "--competition" in flags)
         log.unlink()
         second = run(webots, world, log)
         require(first == second, "repeat run changed with the same world, seed and executable")

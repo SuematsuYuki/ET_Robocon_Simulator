@@ -55,6 +55,9 @@ if(BUILD_TESTING)
         add_test(NAME webots_basic_drive COMMAND "${Python3_EXECUTABLE}"
             "${PROJECT_SOURCE_DIR}/tests/webots_smoke.py" "${webots_for_test}"
             "${PROJECT_SOURCE_DIR}/worlds/validation.wbt")
-        set_tests_properties(webots_basic_drive PROPERTIES TIMEOUT 120)
+        add_test(NAME webots_course_2026 COMMAND "${Python3_EXECUTABLE}"
+            "${PROJECT_SOURCE_DIR}/tests/webots_smoke.py" "${webots_for_test}"
+            "${PROJECT_SOURCE_DIR}/worlds/basic_2026.wbt" --competition)
+        set_tests_properties(webots_basic_drive webots_course_2026 PROPERTIES TIMEOUT 120 RUN_SERIAL ON)
     endif()
 endif()

@@ -9,11 +9,12 @@ ET_Robocon_Simulator/
 ├── docs/                仕様と開発資料
 ├── protos/              パラメーターを公開する車体モデル
 ├── tests/               C++ 単体テストと Webots 統合試験
-├── worlds/              検証用ワールド
+├── textures/            2026年L/Rコースの公開図を使った路面テクスチャ
+├── worlds/              2026年L/Rコースと障害物・段差の検証用ワールド
 ├── .gitignore
 └── README.md
 ```
 
 ビルドすると `controllers/basic_drive/basic_drive` に実行ファイルを配置する。`build/` と `logs/` はテストと走行で生成する。
 
-SPIKE-RT 互換層と計測ツールの追加時に `compatibility/` と `calibration/` を作る。形状や路面画像を外部ファイルに移す場合は、参照元の Webots ファイルに対する相対パスで `meshes/` または `textures/` を使う。
+SPIKE-RT 互換層と計測ツールの追加時に `compatibility/` と `calibration/` を作る。外部の形状や路面画像は、参照元の Webots ファイルに対する相対パスで `meshes/` または `textures/` を使う。

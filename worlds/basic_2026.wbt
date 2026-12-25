@@ -1,0 +1,50 @@
+#VRML_SIM R2027a utf8
+
+EXTERNPROTO "../protos/BasicCourse2026.proto"
+EXTERNPROTO "../protos/SpikeDrive.proto"
+
+WorldInfo {
+  title "ET Robocon 2026 L/R reference course"
+  basicTimeStep 8
+  randomSeed 2027
+  contactProperties [
+    ContactProperties {
+      material1 "tire"
+      material2 "course"
+      coulombFriction [ 0.85 ]
+      bounce 0
+      forceDependentSlip [ 0.001 ]
+      bumpSound ""
+      rollSound ""
+      slideSound ""
+    }
+    ContactProperties {
+      material1 "skid"
+      material2 "course"
+      coulombFriction [ 0.06 ]
+      bounce 0
+      bumpSound ""
+      rollSound ""
+      slideSound ""
+    }
+    ContactProperties {
+      material1 "chassis"
+      material2 "course"
+      coulombFriction [ 0.45 ]
+      bounce 0
+      bumpSound ""
+      rollSound ""
+      slideSound ""
+    }
+  ]
+}
+Viewpoint {
+  orientation -0.57735027 0.57735027 0.57735027 2.09439510
+  position 0 0 12.2
+}
+Background { skyColor [ 0.72 0.79 0.84 ] }
+DirectionalLight { ambientIntensity 0.5 direction -0.45 0.25 -1 intensity 2 }
+DEF COURSE BasicCourse2026 {
+  startSide "L"
+  vehicles [ SpikeDrive { } ]
+}
