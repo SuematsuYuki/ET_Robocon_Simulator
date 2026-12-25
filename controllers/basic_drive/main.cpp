@@ -1,4 +1,5 @@
 #include "drive.hpp"
+#include "line_trace.hpp"
 
 #include <webots/Brake.hpp>
 #include <webots/Camera.hpp>
@@ -69,22 +70,35 @@ public:
         arm_->enable(period);
     }
 
-    void write(std::ostream& csv) const {
+    etsim::GroundColor groundColor(bool average) const {
         const auto* image = color_->getImage();
         if (!image) {
             throw std::runtime_error("missing ground color image");
         }
         const int width = color_->getWidth();
-        const int x = width / 2;
-        const int y = color_->getHeight() / 2;
-        const int red = webots::Camera::imageGetRed(image, width, x, y);
-        const int green = webots::Camera::imageGetGreen(image, width, x, y);
-        const int blue = webots::Camera::imageGetBlue(image, width, x, y);
-        const double reflectance = 100.0 * (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255.0;
+        const int height = color_->getHeight();
+        const int left = average ? 0 : width / 2;
+        const int top = average ? 0 : height / 2;
+        const int columns = average ? width : 1;
+        const int rows = average ? height : 1;
+        etsim::GroundColor ground{};
+        for (int y = top; y < top + rows; ++y) {
+            for (int x = left; x < left + columns; ++x) {
+                ground.red += webots::Camera::imageGetRed(image, width, x, y);
+                ground.green += webots::Camera::imageGetGreen(image, width, x, y);
+                ground.blue += webots::Camera::imageGetBlue(image, width, x, y);
+            }
+        }
+        const int count = rows * columns;
+        return {ground.red / count, ground.green / count, ground.blue / count};
+    }
+
+    void write(std::ostream& csv, etsim::GroundColor ground) const {
         const auto* gyro = gyro_->getValues();
-        csv << ',' << red << ',' << green << ',' << blue << ',' << reflectance
+        csv << ',' << static_cast<int>(ground.red) << ',' << static_cast<int>(ground.green)
+            << ',' << static_cast<int>(ground.blue) << ',' << ground.brightness()
             << ',' << distance_->getValue() << ',' << gyro[0] << ',' << gyro[1] << ',' << gyro[2]
-            << ',' << force_->getValue() << ',' << arm_->getValue() << '\n';
+            << ',' << force_->getValue() << ',' << arm_->getValue();
     }
 
 private:
@@ -108,7 +122,8 @@ etsim::Geometry readGeometry(const webots::Robot& robot) {
 
 void writeSample(std::ostream& csv, const webots::Node& robot, double time,
                  const etsim::DriveCommand& applied, const etsim::Pose& odom,
-                 etsim::Wheels angles, etsim::Wheels speeds, const ReHackSReadings& sensors) {
+                 etsim::Wheels angles, etsim::Wheels speeds, const ReHackSReadings& sensors,
+                 etsim::GroundColor center, double traceBrightness) {
     const auto* position = robot.getPosition();
     const auto* orientation = robot.getOrientation();
     const double yaw = std::atan2(orientation[3], orientation[0]);
@@ -117,10 +132,11 @@ void writeSample(std::ostream& csv, const webots::Node& robot, double time,
         << odom.x << ',' << odom.y << ',' << odom.heading << ','
         << angles.left << ',' << angles.right << ',' << speeds.left << ',' << speeds.right << ','
         << applied.velocity.left << ',' << applied.velocity.right;
-    sensors.write(csv);
+    sensors.write(csv, center);
+    csv << ',' << traceBrightness << ',' << applied.lineError << ',' << applied.steering << '\n';
 }
 
-void run(webots::Supervisor& robot, bool quit) {
+int run(webots::Supervisor& robot, bool quit, bool trace) {
     const int period = static_cast<int>(robot.getBasicTimeStep());
     const double dt = period / 1000.0;
     const auto geometry = readGeometry(robot);
@@ -131,10 +147,13 @@ void run(webots::Supervisor& robot, bool quit) {
     WebotsWheel left(robot, "left", period);
     WebotsWheel right(robot, "right", period);
     ReHackSReadings sensors(robot, period);
-    etsim::BasicManeuvers maneuvers(geometry, std::min(left.maxSpeed(), right.maxSpeed()));
+    const double maxSpeed = std::min(left.maxSpeed(), right.maxSpeed());
+    etsim::BasicManeuvers maneuvers(geometry, maxSpeed);
+    etsim::LineTrace lineTrace(geometry, maxSpeed);
 
     const char* overrideLog = std::getenv("ET_SIM_LOG");
-    const std::filesystem::path logPath = overrideLog ? overrideLog : "../../logs/basic_drive.csv";
+    const char* defaultLog = trace ? "../../logs/line_trace.csv" : "../../logs/basic_drive.csv";
+    const std::filesystem::path logPath = overrideLog ? overrideLog : defaultLog;
     if (logPath.has_parent_path()) {
         std::filesystem::create_directories(logPath.parent_path());
     }
@@ -146,32 +165,44 @@ void run(webots::Supervisor& robot, bool quit) {
         << "time_s,phase,true_x_m,true_y_m,true_z_m,true_yaw_rad,odom_x_m,odom_y_m,odom_yaw_rad,"
         << "left_encoder_rad,right_encoder_rad,left_speed_rad_s,right_speed_rad_s,"
         << "left_command_rad_s,right_command_rad_s,ground_r,ground_g,ground_b,ground_brightness_pct,"
-        << "front_distance_m,hub_gyro_x_rad_s,hub_gyro_y_rad_s,hub_gyro_z_rad_s,side_force_n,arm_encoder_rad\n";
+        << "front_distance_m,hub_gyro_x_rad_s,hub_gyro_y_rad_s,hub_gyro_z_rad_s,side_force_n,arm_encoder_rad,"
+        << "line_brightness_pct,line_error,line_steering_rad_s\n";
 
     if (robot.step(period) == -1) {
-        return;
+        return EXIT_SUCCESS;
     }
     etsim::Odometry odometry(geometry, {left.angle(), right.angle()});
-    etsim::DriveCommand applied{"settle", {0.0, 0.0}, true};
+    etsim::DriveCommand applied{trace ? "trace_settle" : "settle", {0.0, 0.0}, true};
     do {
         const etsim::Wheels angles{left.angle(), right.angle()};
         if (!std::isfinite(angles.left) || !std::isfinite(angles.right)) {
             throw std::runtime_error("invalid Webots encoder sample");
         }
         const auto speeds = odometry.update(angles, dt);
-        writeSample(csv, *self, robot.getTime(), applied, odometry.pose(), angles, speeds, sensors);
+        const auto center = sensors.groundColor(false);
+        const auto ground = trace ? sensors.groundColor(true) : center;
+        writeSample(csv, *self, robot.getTime(), applied, odometry.pose(), angles, speeds,
+                    sensors, center, ground.brightness());
         if (applied.complete) {
             csv.close();
-            std::cout << "Basic drive complete. CSV " << std::filesystem::absolute(logPath) << std::endl;
+            const bool success = !trace || std::string(applied.phase) == "trace_blue_stop";
+            const int status = success ? EXIT_SUCCESS : EXIT_FAILURE;
+            if (trace) {
+                std::cout << "Line trace ended in " << applied.phase << ". CSV ";
+            } else {
+                std::cout << "Basic drive complete. CSV ";
+            }
+            std::cout << std::filesystem::absolute(logPath) << std::endl;
             if (quit) {
-                robot.simulationQuit(EXIT_SUCCESS);
+                robot.simulationQuit(status);
             }
             while (robot.step(period) != -1) {
             }
-            return;
+            return status;
         }
 
-        const auto next = maneuvers.update(robot.getTime(), odometry);
+        const auto next = trace ? lineTrace.update(robot.getTime(), dt, ground)
+                                : maneuvers.update(robot.getTime(), odometry);
         if (next.brake != applied.brake || next.velocity.left != applied.velocity.left
             || next.velocity.right != applied.velocity.right) {
             left.setVelocity(next.velocity.left, next.brake);
@@ -179,6 +210,7 @@ void run(webots::Supervisor& robot, bool quit) {
         }
         applied = next;
     } while (robot.step(period) != -1);
+    return EXIT_SUCCESS;
 }
 
 }  // namespace
@@ -186,13 +218,13 @@ void run(webots::Supervisor& robot, bool quit) {
 int main() {
     webots::Supervisor robot;
     const char* quit = std::getenv("ET_SIM_QUIT");
+    const char* trace = std::getenv("ET_SIM_LINE_TRACE");
     try {
-        run(robot, quit && std::string(quit) == "1");
+        return run(robot, quit && std::string(quit) == "1", trace && std::string(trace) == "1");
     } catch (const std::exception& error) {
         std::cerr << "basic_drive: " << error.what() << std::endl;
         robot.simulationQuit(EXIT_FAILURE);
         robot.step(static_cast<int>(robot.getBasicTimeStep()));
         return EXIT_FAILURE;
     }
-    return EXIT_SUCCESS;
 }

@@ -21,6 +21,17 @@ Webots が開くと、ロボットはL側のスタート付近から自動で直
 
 このコマンドはワールドの一時コピーを開きます。Webots で保存するとその時点のカメラと車体の姿勢が一時コピーに記録され、次回起動時は元の設定から始まります。競技参考コースの設定を編集するときは `worlds/basic_2026.wbt` を直接開いてください。
 
+### ライントレース
+
+```bash
+bash ./run-simulator.sh --line-trace           # L側
+bash ./run-simulator.sh --line-trace --right   # R側
+```
+
+START付近で黒線の左縁を検出し、下向きセンサーの平均輝度を使うPID制御で追従します。最初の青いラインマーカーでブレーキをかけます。追従中に白地の検知が続いた場合や時間上限に達した場合も停止します。
+
+走行ログは `logs/line_trace.csv` に出力します。`line_brightness_pct` は制御に使った平均輝度、`line_error` は目標輝度との差を正規化した値、`line_steering_rad_s` は角速度指令です。PIDゲイン、目標輝度、速度、停止条件は `controllers/common/line_trace.cpp` で調整できます。変更後はC++を再ビルドしてください。
+
 ### 初回ビルド・再ビルド
 
 新しくクローンした場合や C++ コードを変更した場合は、リポジトリのルートで次のコマンドを実行します。`WEBOTS_HOME` には Webots の `include/controller` を含むインストール先を指定します。

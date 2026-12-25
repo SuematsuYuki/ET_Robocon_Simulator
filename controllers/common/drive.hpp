@@ -39,6 +39,8 @@ struct DriveCommand {
     Wheels velocity;
     bool brake;
     bool complete = false;
+    double lineError = 0.0;
+    double steering = 0.0;
 };
 
 class BasicManeuvers {

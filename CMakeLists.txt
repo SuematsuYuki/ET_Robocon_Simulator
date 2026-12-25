@@ -6,7 +6,7 @@ option(ET_BUILD_WEBOTS "Build the Webots controller" ON)
 option(ET_TEST_WEBOTS "Run a Webots integration test (requires a display)" OFF)
 set(WEBOTS_HOME "$ENV{WEBOTS_HOME}" CACHE PATH "Webots installation directory")
 
-add_library(drive_core controllers/common/drive.cpp)
+add_library(drive_core controllers/common/drive.cpp controllers/common/line_trace.cpp)
 target_include_directories(drive_core PUBLIC controllers/common)
 target_compile_features(drive_core PUBLIC cxx_std_17)
 target_compile_options(drive_core PRIVATE -Wall -Wextra -Wpedantic)
@@ -58,6 +58,10 @@ if(BUILD_TESTING)
         add_test(NAME webots_course_2026 COMMAND "${Python3_EXECUTABLE}"
             "${PROJECT_SOURCE_DIR}/tests/webots_smoke.py" "${webots_for_test}"
             "${PROJECT_SOURCE_DIR}/worlds/basic_2026.wbt" --competition)
+        add_test(NAME webots_line_trace COMMAND "${Python3_EXECUTABLE}"
+            "${PROJECT_SOURCE_DIR}/tests/webots_line_trace.py" "${PROJECT_SOURCE_DIR}/run-simulator.sh"
+            "${webots_for_test}")
         set_tests_properties(webots_basic_drive webots_course_2026 PROPERTIES TIMEOUT 120 RUN_SERIAL ON)
+        set_tests_properties(webots_line_trace PROPERTIES TIMEOUT 200 RUN_SERIAL ON)
     endif()
 endif()
