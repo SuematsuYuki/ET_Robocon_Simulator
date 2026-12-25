@@ -30,7 +30,11 @@ bash ./run-simulator.sh --line-trace --right   # R側
 
 START付近で黒線の左縁を検出し、下向きセンサーの平均輝度を使うPID制御で追従します。最初の青いラインマーカーでブレーキをかけます。追従中に白地の検知が続いた場合や時間上限に達した場合も停止します。
 
+Webots下部の **Console** には、走行中に約1シミュレーション秒ごとと区間の切り替わりに、輝度、制御偏差、旋回指令、エンコーダーから推定した前進速度、左右輪の指令・実測速度を表示します。非表示の場合は **Tools → New Console** で開けます。 [Webots Console](https://www.cyberbotics.com/doc/guide/the-console)
+
 走行ログは `logs/line_trace.csv` に出力します。`line_brightness_pct` は制御に使った平均輝度、`line_error` は目標輝度との差を正規化した値、`line_steering_rad_s` は角速度指令です。PIDゲイン、目標輝度、速度、停止条件は `controllers/common/line_trace.cpp` で調整できます。変更後はC++を再ビルドしてください。
+
+`cruiseSpeed = 0.16` は直線時の基準速度で単位は m/s です。旋回指令が大きいほど基準速度から減速します。差動二輪の計算で左右輪の目標角速度（rad/s）に換算し、Webots の `Motor::setVelocity` に渡します。PWMデューティ比は指定していません。 [Webots Motor API](https://github.com/cyberbotics/webots/blob/master/docs/reference/motor.md)
 
 ### 初回ビルド・再ビルド
 

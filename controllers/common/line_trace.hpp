@@ -5,16 +5,19 @@
 namespace etsim {
 
 struct GroundColor {
+    // 下向きセンサーの RGB。各成分は 0〜255 で、複数画素を平均した値も扱う。
     double red;
     double green;
     double blue;
 
-    double brightness() const;
+    double brightness() const;  // RGB から求めた 0〜100% の輝度
 };
 
+// 下向きセンサーで黒線の左縁を追従し、青マーカーを検出したら制動する。
 class LineTrace {
 public:
     LineTrace(Geometry geometry, double maxWheelSpeed);
+    // シミュレーション時刻 [s] と前回からの時間 [s] を受け取り、左右輪の指令を返す。
     DriveCommand update(double time, double dt, GroundColor ground);
 
 private:

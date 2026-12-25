@@ -5,8 +5,8 @@
 namespace etsim {
 
 struct Geometry {
-    double radius;
-    double track;
+    double radius;  // タイヤ半径 [m]
+    double track;   // 左右タイヤの中心間距離 [m]
 };
 
 struct Wheels {
@@ -15,6 +15,7 @@ struct Wheels {
 };
 
 struct Pose {
+    // 走行開始時の位置・向きを原点とする。位置は [m]、正の角度は左旋回 [rad]。
     double x = 0.0;
     double y = 0.0;
     double heading = 0.0;
@@ -23,6 +24,7 @@ struct Pose {
 class Odometry {
 public:
     Odometry(Geometry geometry, Wheels initialAngles);
+    // 左右の累積エンコーダー角 [rad] と前回からの時間 [s] で姿勢を更新し、各輪の速度 [rad/s] を返す。
     Wheels update(Wheels angles, double dt);
     const Pose& pose() const { return pose_; }
     double travel() const { return travel_; }
@@ -36,11 +38,11 @@ private:
 
 struct DriveCommand {
     const char* phase;
-    Wheels velocity;
+    Wheels velocity;  // Webots の左右モーターに渡す目標角速度 [rad/s]
     bool brake;
     bool complete = false;
-    double lineError = 0.0;
-    double steering = 0.0;
+    double lineError = 0.0;  // ライントレースの正規化した輝度偏差
+    double steering = 0.0;   // 車体の旋回角速度指令 [rad/s]
 };
 
 class BasicManeuvers {

@@ -22,6 +22,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 namespace {
 
@@ -136,6 +137,17 @@ void writeSample(std::ostream& csv, const webots::Node& robot, double time,
     csv << ',' << traceBrightness << ',' << applied.lineError << ',' << applied.steering << '\n';
 }
 
+void writeTraceConsole(double time, const etsim::DriveCommand& applied, double brightness,
+                       etsim::Wheels measured, double wheelRadius) {
+    const double linearSpeed = wheelRadius * (measured.left + measured.right) / 2.0;
+    std::cout << std::fixed << std::setprecision(2) << "[line trace] " << time << " s " << applied.phase
+              << " | brightness=" << brightness << "% error=" << applied.lineError
+              << " steer=" << applied.steering << " rad/s"
+              << " | speed=" << std::setprecision(3) << linearSpeed << " m/s"
+              << std::setprecision(2) << " | L/R cmd=" << applied.velocity.left << '/' << applied.velocity.right
+              << " measured=" << measured.left << '/' << measured.right << " rad/s" << std::endl;
+}
+
 int run(webots::Supervisor& robot, bool quit, bool trace) {
     const int period = static_cast<int>(robot.getBasicTimeStep());
     const double dt = period / 1000.0;
@@ -173,6 +185,8 @@ int run(webots::Supervisor& robot, bool quit, bool trace) {
     }
     etsim::Odometry odometry(geometry, {left.angle(), right.angle()});
     etsim::DriveCommand applied{trace ? "trace_settle" : "settle", {0.0, 0.0}, true};
+    std::string_view lastLoggedPhase;
+    double nextConsoleTime = 0.0;
     do {
         const etsim::Wheels angles{left.angle(), right.angle()};
         if (!std::isfinite(angles.left) || !std::isfinite(angles.right)) {
@@ -181,8 +195,14 @@ int run(webots::Supervisor& robot, bool quit, bool trace) {
         const auto speeds = odometry.update(angles, dt);
         const auto center = sensors.groundColor(false);
         const auto ground = trace ? sensors.groundColor(true) : center;
-        writeSample(csv, *self, robot.getTime(), applied, odometry.pose(), angles, speeds,
-                    sensors, center, ground.brightness());
+        const double time = robot.getTime();
+        const double brightness = ground.brightness();
+        writeSample(csv, *self, time, applied, odometry.pose(), angles, speeds, sensors, center, brightness);
+        if (trace && (time >= nextConsoleTime || lastLoggedPhase != applied.phase || applied.complete)) {
+            writeTraceConsole(time, applied, brightness, speeds, geometry.radius);
+            lastLoggedPhase = applied.phase;
+            nextConsoleTime = time + 1.0;
+        }
         if (applied.complete) {
             csv.close();
             const bool success = !trace || std::string(applied.phase) == "trace_blue_stop";
@@ -201,8 +221,7 @@ int run(webots::Supervisor& robot, bool quit, bool trace) {
             return status;
         }
 
-        const auto next = trace ? lineTrace.update(robot.getTime(), dt, ground)
-                                : maneuvers.update(robot.getTime(), odometry);
+        const auto next = trace ? lineTrace.update(time, dt, ground) : maneuvers.update(time, odometry);
         if (next.brake != applied.brake || next.velocity.left != applied.velocity.left
             || next.velocity.right != applied.velocity.right) {
             left.setVelocity(next.velocity.left, next.brake);

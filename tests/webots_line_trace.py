@@ -49,4 +49,8 @@ if __name__ == "__main__":
             )
             output = result.stdout + result.stderr
             assert result.returncode == 0 and "ERROR:" not in output, output
+            console = [line for line in output.splitlines() if "[line trace]" in line]
+            assert len(console) > 4 and "trace_blue_stop" in console[-1], output
+            assert all("brightness=" in line and "L/R cmd=" in line and "measured=" in line
+                       for line in console)
             verify_csv(log, right)
