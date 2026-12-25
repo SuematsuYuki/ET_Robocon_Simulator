@@ -1,0 +1,6 @@
+/build*/
+/logs/
+/.vscode/
+/controllers/basic_drive/basic_drive
+/worlds/.*.wbproj
+__pycache__/

@@ -1,0 +1,134 @@
+#VRML_SIM R2027a utf8
+# template language: javascript
+
+PROTO SpikeDrive [
+  field SFVec3f translation 0 0 0.002
+  field SFRotation rotation 0 0 1 0
+  field SFString controller "basic_drive"
+  field SFVec3f chassisSize 0.180 0.112 0.057
+  field SFFloat chassisClearance 0.030
+  field SFFloat chassisMass 0.570
+  field MFVec3f centerOfMass [ 0.014 0 0.056 ]
+  field MFVec3f inertiaMatrix [ 0.00076 0.00175 0.00215, 0 0 0 ]
+  field SFFloat wheelDiameter 0.056
+  field SFFloat wheelWidth 0.018
+  field SFFloat trackWidth 0.144
+  field SFFloat wheelMass 0.030
+  field SFVec2f motorMaxTorque 0.16 0.16
+  field SFVec2f motorMaxVelocity 13 13
+  field SFVec2f motorAcceleration 40 40
+  field SFFloat skidRadius 0.008
+  field SFFloat skidForwardOffset 0.068
+  field SFFloat skidMass 0.005
+  field SFString tireMaterial "tire"
+  field SFString skidMaterial "skid"
+  field SFString chassisMaterial "chassis"
+] {
+  %<
+    const radius = fields.wheelDiameter.value / 2;
+    const halfTrack = fields.trackWidth.value / 2;
+    const bodyZ = fields.chassisClearance.value + fields.chassisSize.value.z / 2;
+    const skidX = fields.skidForwardOffset.value;
+    const skidZ = fields.skidRadius.value;
+    const torque = fields.motorMaxTorque.value;
+    const speed = fields.motorMaxVelocity.value;
+    const acceleration = fields.motorAcceleration.value;
+    const wheels = [
+      { name: 'left', y: halfTrack, torque: torque.x, speed: speed.x, acceleration: acceleration.x },
+      { name: 'right', y: -halfTrack, torque: torque.y, speed: speed.y, acceleration: acceleration.y }
+    ];
+  >%
+  Robot {
+    translation IS translation
+    rotation IS rotation
+    name "SPIKE Prime differential prototype"
+    controller IS controller
+    supervisor TRUE
+    synchronization TRUE
+    customData "%<= radius >% %<= fields.trackWidth.value >%"
+    contactMaterial IS chassisMaterial
+    children [
+      Pose {
+        translation 0 0 %<= bodyZ >%
+        children [
+          Shape {
+            appearance PBRAppearance { baseColor 0.92 0.93 0.95 roughness 0.58 metalness 0 }
+            geometry DEF CHASSIS_BOX Box { size IS chassisSize }
+          }
+        ]
+      }
+      Pose {
+        translation 0.038 0 %<= bodyZ + fields.chassisSize.value.z / 2 + 0.001 >%
+        children [
+          Shape {
+            appearance PBRAppearance { baseColor 0.99 0.66 0.09 roughness 0.6 metalness 0 }
+            geometry Box { size 0.048 0.042 0.002 }
+          }
+        ]
+      }
+      Solid {
+        translation %<= skidX >% 0 %<= skidZ >%
+        name "front skid"
+        contactMaterial IS skidMaterial
+        children [
+          Shape {
+            appearance PBRAppearance { baseColor 0.32 0.35 0.40 roughness 0.5 metalness 0 }
+            geometry DEF SKID_SPHERE Sphere { radius IS skidRadius }
+          }
+        ]
+        boundingObject USE SKID_SPHERE
+        physics Physics { density -1 mass IS skidMass }
+      }
+      %< for (const wheel of wheels) { >%
+        HingeJoint {
+          jointParameters HingeJointParameters {
+            axis 0 1 0
+            anchor 0 %<= wheel.y >% %<= radius >%
+          }
+          device [
+            RotationalMotor {
+              name "%<= wheel.name >% motor"
+              maxVelocity %<= wheel.speed >%
+              maxTorque %<= wheel.torque >%
+              acceleration %<= wheel.acceleration >%
+            }
+            PositionSensor { name "%<= wheel.name >% encoder" }
+            Brake { name "%<= wheel.name >% brake" }
+          ]
+          endPoint Solid {
+            translation 0 %<= wheel.y >% %<= radius >%
+            name "%<= wheel.name >% wheel"
+            contactMaterial IS tireMaterial
+            children [
+              Pose {
+                rotation 1 0 0 1.5707963267948966
+                children [
+                  Shape {
+                    appearance PBRAppearance { baseColor 0.04 0.045 0.05 roughness 0.92 metalness 0 }
+                    geometry DEF %<= wheel.name.toUpperCase() + '_TIRE' >% Cylinder { radius %<= radius >% height IS wheelWidth }
+                  }
+                  Shape {
+                    appearance PBRAppearance { baseColor 0.53 0.56 0.63 roughness 0.5 metalness 0 }
+                    geometry Cylinder { radius %<= radius * 0.58 >% height %<= fields.wheelWidth.value + 0.001 >% }
+                  }
+                ]
+              }
+            ]
+            boundingObject Pose {
+              rotation 1 0 0 1.5707963267948966
+              children [ USE %<= wheel.name.toUpperCase() + '_TIRE' >% ]
+            }
+            physics Physics { density -1 mass IS wheelMass }
+          }
+        }
+      %< } >%
+    ]
+    boundingObject Pose { translation 0 0 %<= bodyZ >% children [ USE CHASSIS_BOX ] }
+    physics Physics {
+      density -1
+      mass IS chassisMass
+      centerOfMass IS centerOfMass
+      inertiaMatrix IS inertiaMatrix
+    }
+  }
+}
